@@ -209,3 +209,75 @@ export interface QueryResidentParams {
   floor?: number;
   householdId?: number;
 }
+
+export interface CreateCampaignPayload {
+  title: string;
+  feeType: FeeType;
+  unitPrice: number;
+  startDate: string;
+  dueDate: string;
+}
+
+export interface QueryCampaignParams {
+  page?: number;
+  limit?: number;
+  keyword?: string;
+  feeType?: FeeType;
+}
+
+export interface FeeRecordItem {
+  id: number;
+  householdId: number;
+  campaignId: number;
+  amountDue: number | string;
+  amountPaid: number | string;
+  status: PaymentStatus;
+  paidAt: string | null;
+  collectorId: number | null;
+  household: {
+    id: number;
+    apartmentCode: string;
+    floor: number;
+    ownerName: string;
+    areaM2: number | string;
+  };
+  collector: {
+    id: number;
+    fullName: string;
+  } | null;
+}
+
+export interface QueryCampaignRecordsParams {
+  page?: number;
+  limit?: number;
+  keyword?: string;
+  status?: PaymentStatus;
+}
+
+export interface PayBatchItemPayload {
+  recordId: number;
+  amountPaid: number;
+}
+
+export interface PayBatchPayload {
+  items: PayBatchItemPayload[];
+}
+
+export interface PayBatchResult {
+  paidCount: number;
+  totalPaid: number;
+  paidAt: string;
+  records: FeeRecordItem[];
+}
+
+export interface ReceiptDetail {
+  receiptCode: string;
+  apartmentName: string;
+  apartmentCode: string;
+  ownerName: string;
+  campaignTitle: string;
+  feeType: FeeType;
+  amountPaid: number;
+  paidAt: string | null;
+  collectorName: string | null;
+}

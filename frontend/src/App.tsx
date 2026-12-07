@@ -1,34 +1,17 @@
-import { ToolOutlined } from '@ant-design/icons';
-import { Card, ConfigProvider, Result, Tag } from 'antd';
+import { ConfigProvider } from 'antd';
 import viVN from 'antd/locale/vi_VN';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { AuthProvider } from './context/AuthContext';
 import { MainLayout } from './layouts/MainLayout';
+import { CampaignsPage } from './pages/CampaignsPage';
+import { CollectionsPage } from './pages/CollectionsPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { HouseholdsPage } from './pages/HouseholdsPage';
 import { LoginPage } from './pages/LoginPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RegisterPage } from './pages/RegisterPage';
 import { ResidentsPage } from './pages/ResidentsPage';
-
-function ModulePlaceholder({ title }: { title: string }) {
-  return (
-    <Card
-      style={{
-        borderRadius: 12,
-        boxShadow: '0 2px 10px rgba(15, 41, 74, 0.05)',
-      }}
-    >
-      <Result
-        icon={<ToolOutlined style={{ color: '#1e3a8a' }} />}
-        title={title}
-        subTitle="Phân hệ này đang được phát triển và sẽ sớm hoàn thiện."
-        extra={<Tag color="processing">Đang phát triển</Tag>}
-      />
-    </Card>
-  );
-}
 
 export function App() {
   return (
@@ -58,14 +41,8 @@ export function App() {
               <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/households" element={<HouseholdsPage />} />
               <Route path="/residents" element={<ResidentsPage />} />
-              <Route
-                path="/campaigns"
-                element={<ModulePlaceholder title="Quản lý Khoản thu" />}
-              />
-              <Route
-                path="/collections"
-                element={<ModulePlaceholder title="Thu phí & Gạch nợ" />}
-              />
+              <Route path="/campaigns" element={<CampaignsPage />} />
+              <Route path="/collections" element={<CollectionsPage />} />
               <Route path="/profile" element={<ProfilePage />} />
             </Route>
 
