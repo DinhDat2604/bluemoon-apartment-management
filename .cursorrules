@@ -1,0 +1,29 @@
+# Quy chuẩn phát triển dự án: Quản lý thu phí & nhân khẩu chung cư BlueMoon
+
+## 1. Kiến trúc tổng thể
+- Monorepo 2 tầng gồm:
+  - `backend-nestjs`: NestJS, TypeScript, Prisma ORM (v7 với `@prisma/adapter-mariadb`), MySQL, JWT Passport.
+  - `frontend`: React + TypeScript (Vite).
+
+## 2. Quy chuẩn Backend (`backend-nestjs`)
+- **Cấu trúc module**: Tổ chức code theo module chức năng trong `src/modules/<tên-module>/`, mỗi module gồm:
+  - `dto/` (chứa các DTO tạo, cập nhật, lọc/truy vấn)
+  - `<module>.controller.ts`
+  - `<module>.service.ts`
+  - `<module>.module.ts`
+- **Truy vấn Database**:
+  - Sử dụng `PrismaService` có sẵn trong `src/prisma/prisma.service.ts` (được cung cấp toàn cục qua `PrismaModule`).
+  - Bắt buộc dùng `this.prisma.$transaction(...)` cho mọi nghiệp vụ ghi nhiều bảng hoặc các nghiệp vụ thu tiền / thanh toán.
+- **Validation**:
+  - Validate toàn bộ dữ liệu đầu vào bằng `class-validator` và `class-transformer` trên các lớp DTO.
+- **Chuẩn hóa Response & Error**:
+  - Chuẩn hóa mọi response trả về qua global `TransformInterceptor` theo định dạng:
+    `{ statusCode, message, data, timestamp }`
+  - Bắt lỗi tập trung qua global `HttpExceptionFilter`.
+
+## 3. Quy chuẩn Frontend (`frontend`)
+- Trước khi viết API service hoặc giao diện ở `frontend`, **bắt buộc đọc trực tiếp các file `.dto.ts` trong `backend-nestjs/src/modules/`** để đặt tên trường TypeScript khớp 100% với backend.
+
+## 4. Quy tắc thực thi của Agent
+- **Bảo toàn cấu hình Prisma**: Không tự ý xóa hoặc ghi đè cấu hình Prisma cơ bản đang chạy ổn định (`prisma.config.ts`, `prisma/schema.prisma` phần `generator`/`datasource`, `src/prisma/prisma.service.ts`, `src/prisma/prisma.module.ts`, `.env`).
+- **Kiểm tra sau mỗi thay đổi**: Sau mỗi bước thay đổi code, bắt buộc chạy kiểm tra biên dịch trong terminal (`npm run build` hoặc `npx prisma validate`) và sửa dứt điểm toàn bộ lỗi trước khi kết thúc lượt chạy.
