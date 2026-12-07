@@ -5,6 +5,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { AuthProvider } from './context/AuthContext';
 import { MainLayout } from './layouts/MainLayout';
+import { DashboardPage } from './pages/DashboardPage';
 import { LoginPage } from './pages/LoginPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RegisterPage } from './pages/RegisterPage';
@@ -52,10 +53,7 @@ export function App() {
               }
             >
               <Route path="/" element={<Navigate to="/dashboard" replace />} />
-              <Route
-                path="/dashboard"
-                element={<ModulePlaceholder title="Tổng quan & Thống kê" />}
-              />
+              <Route path="/dashboard" element={<DashboardPage />} />
               <Route
                 path="/households"
                 element={<ModulePlaceholder title="Quản lý Hộ gia đình" />}

@@ -65,3 +65,46 @@ export interface ChangePasswordPayload {
   oldPassword: string;
   newPassword: string;
 }
+
+export interface OverviewStatistics {
+  thuongTruCount: number;
+  tamTruCount: number;
+  tamVangCount: number;
+  chuyenDiCount: number;
+  totalHouseholds: number;
+  totalResidents: number;
+  totalMandatoryCollected: number;
+  totalMandatoryPending: number;
+  totalVoluntaryCollected: number;
+}
+
+export interface CampaignItem {
+  id: number;
+  title: string;
+  feeType: FeeType;
+  unitPrice: number | string;
+  isMandatory: boolean;
+  startDate: string;
+  dueDate: string;
+  createdById: number;
+  createdAt: string;
+  createdBy?: {
+    id: number;
+    username: string;
+    fullName: string;
+  };
+  totalHouseholds: number;
+  paidHouseholds: number;
+  totalExpectedAmount: number;
+  totalCollectedAmount: number;
+}
+
+export interface VoluntarySummaryItem {
+  id: number;
+  title: string;
+  startDate: string;
+  dueDate: string;
+  totalHouseholds: number;
+  participatedHouseholds: number;
+  totalCollectedAmount: number;
+}
