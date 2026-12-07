@@ -108,3 +108,77 @@ export interface VoluntarySummaryItem {
   participatedHouseholds: number;
   totalCollectedAmount: number;
 }
+
+export interface ResidentItem {
+  id: number;
+  householdId: number;
+  fullName: string;
+  dob: string;
+  cccd: string | null;
+  gender: string;
+  relationship: string;
+  status: ResidentStatus;
+  note: string | null;
+  updatedAt: string;
+  household?: {
+    id: number;
+    apartmentCode: string;
+    floor: number;
+    ownerName: string;
+  };
+}
+
+export interface HouseholdItem {
+  id: number;
+  apartmentCode: string;
+  floor: number;
+  areaM2: number | string;
+  ownerName: string;
+  phone: string;
+  createdAt: string;
+  _count?: {
+    residents: number;
+  };
+}
+
+export interface HouseholdDetail extends HouseholdItem {
+  residents: ResidentItem[];
+  unpaidAmount: number;
+}
+
+export interface PaymentHistoryItem {
+  id: number;
+  householdId: number;
+  campaignId: number;
+  amountDue: number | string;
+  amountPaid: number | string;
+  status: PaymentStatus;
+  paidAt: string | null;
+  collectorId: number | null;
+  campaign: {
+    id: number;
+    title: string;
+    feeType: FeeType;
+  };
+  collector: {
+    id: number;
+    fullName: string;
+  } | null;
+}
+
+export interface CreateHouseholdPayload {
+  apartmentCode: string;
+  floor: number;
+  areaM2: number;
+  ownerName: string;
+  phone: string;
+}
+
+export type UpdateHouseholdPayload = Partial<CreateHouseholdPayload>;
+
+export interface QueryHouseholdParams {
+  page?: number;
+  limit?: number;
+  keyword?: string;
+  floor?: number;
+}
