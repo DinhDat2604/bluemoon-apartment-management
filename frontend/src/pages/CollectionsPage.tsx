@@ -99,7 +99,7 @@ export function CollectionsPage() {
     [campaigns, selectedCampaignId],
   );
 
-  // Tải danh sách đợt thu khi mount
+  // Tải danh sách đợt thu một lần khi mount
   useEffect(() => {
     let isMounted = true;
     setCampaignsLoading(true);
@@ -109,16 +109,6 @@ export function CollectionsPage() {
       .then((res) => {
         if (!isMounted) return;
         setCampaigns(res.items);
-
-        const urlCampaignId = Number(searchParams.get('campaignId'));
-        if (
-          urlCampaignId &&
-          res.items.some((item) => item.id === urlCampaignId)
-        ) {
-          setSelectedCampaignId(urlCampaignId);
-        } else if (res.items.length > 0) {
-          setSelectedCampaignId(res.items[0].id);
-        }
       })
       .catch(() => {
         // Lỗi đã được hiển thị qua axiosClient interceptor
@@ -130,7 +120,21 @@ export function CollectionsPage() {
     return () => {
       isMounted = false;
     };
-  }, [searchParams]);
+  }, []);
+
+  // Đồng bộ campaignId từ URL hoặc chọn đợt thu đầu tiên
+  useEffect(() => {
+    if (campaigns.length === 0) return;
+    const urlCampaignId = Number(searchParams.get('campaignId'));
+    if (
+      urlCampaignId &&
+      campaigns.some((item) => item.id === urlCampaignId)
+    ) {
+      setSelectedCampaignId(urlCampaignId);
+    } else if (selectedCampaignId === undefined) {
+      setSelectedCampaignId(campaigns[0].id);
+    }
+  }, [campaigns, searchParams, selectedCampaignId]);
 
   const fetchRecords = useCallback(async () => {
     if (!selectedCampaignId) {
