@@ -182,3 +182,30 @@ export interface QueryHouseholdParams {
   keyword?: string;
   floor?: number;
 }
+
+export interface CreateResidentPayload {
+  householdId: number;
+  fullName: string;
+  dob: string;
+  cccd: string;
+  gender: 'Nam' | 'Nữ';
+  relationship: string;
+  status?: ResidentStatus;
+  note?: string;
+}
+
+export type UpdateResidentPayload = Partial<CreateResidentPayload>;
+
+export interface UpdateResidentStatusPayload {
+  status: ResidentStatus;
+  note?: string;
+}
+
+export interface QueryResidentParams {
+  page?: number;
+  limit?: number;
+  keyword?: string;
+  status?: ResidentStatus;
+  floor?: number;
+  householdId?: number;
+}

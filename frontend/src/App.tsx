@@ -10,6 +10,7 @@ import { HouseholdsPage } from './pages/HouseholdsPage';
 import { LoginPage } from './pages/LoginPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RegisterPage } from './pages/RegisterPage';
+import { ResidentsPage } from './pages/ResidentsPage';
 
 function ModulePlaceholder({ title }: { title: string }) {
   return (
@@ -56,10 +57,7 @@ export function App() {
               <Route path="/" element={<Navigate to="/dashboard" replace />} />
               <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/households" element={<HouseholdsPage />} />
-              <Route
-                path="/residents"
-                element={<ModulePlaceholder title="Quản lý Nhân khẩu" />}
-              />
+              <Route path="/residents" element={<ResidentsPage />} />
               <Route
                 path="/campaigns"
                 element={<ModulePlaceholder title="Quản lý Khoản thu" />}
