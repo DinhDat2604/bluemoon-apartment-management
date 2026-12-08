@@ -12,6 +12,7 @@ import { LoginPage } from './pages/LoginPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RegisterPage } from './pages/RegisterPage';
 import { ResidentsPage } from './pages/ResidentsPage';
+import { VehiclesPage } from './pages/VehiclesPage';
 
 export function App() {
   return (
@@ -41,6 +42,7 @@ export function App() {
               <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/households" element={<HouseholdsPage />} />
               <Route path="/residents" element={<ResidentsPage />} />
+              <Route path="/vehicles" element={<VehiclesPage />} />
               <Route path="/campaigns" element={<CampaignsPage />} />
               <Route path="/collections" element={<CollectionsPage />} />
               <Route path="/profile" element={<ProfilePage />} />

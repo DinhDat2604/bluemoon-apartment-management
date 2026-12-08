@@ -23,19 +23,12 @@ import { useNavigate } from 'react-router-dom';
 import { statisticsApi } from '../api/statisticsApi';
 import type {
   CampaignItem,
-  FeeType,
   OverviewStatistics,
   VoluntarySummaryItem,
 } from '../types/api';
-import { formatCurrency } from '../utils/format';
+import { FEE_TYPE_META, formatCurrency } from '../utils/format';
 
 const { Text } = Typography;
-
-const FEE_TYPE_META: Record<FeeType, { label: string; color: string }> = {
-  PHI_QUAN_LY: { label: 'Phí quản lý', color: 'blue' },
-  PHI_DICH_VU: { label: 'Phí dịch vụ', color: 'cyan' },
-  QUY_TU_NGUYEN: { label: 'Quỹ tự nguyện', color: 'purple' },
-};
 
 export function DashboardPage() {
   const navigate = useNavigate();

@@ -1,5 +1,6 @@
 import {
   BankOutlined,
+  CarOutlined,
   DashboardOutlined,
   DollarOutlined,
   DownOutlined,
@@ -44,6 +45,11 @@ const SIDEBAR_ITEMS: MenuProps['items'] = [
     label: 'Quản lý Nhân khẩu',
   },
   {
+    key: '/vehicles',
+    icon: <CarOutlined />,
+    label: 'Quản lý Phương tiện',
+  },
+  {
     key: '/campaigns',
     icon: <FileTextOutlined />,
     label: 'Quản lý Khoản thu',
@@ -59,6 +65,7 @@ const PAGE_TITLES: Record<string, string> = {
   '/dashboard': 'Tổng quan & Thống kê',
   '/households': 'Quản lý Hộ gia đình',
   '/residents': 'Quản lý Nhân khẩu',
+  '/vehicles': 'Quản lý Phương tiện',
   '/campaigns': 'Quản lý Khoản thu',
   '/collections': 'Thu phí & Gạch nợ',
   '/profile': 'Hồ sơ cá nhân & Bảo mật',
@@ -82,6 +89,7 @@ export function MainLayout() {
       '/dashboard',
       '/households',
       '/residents',
+      '/vehicles',
       '/campaigns',
       '/collections',
     ];

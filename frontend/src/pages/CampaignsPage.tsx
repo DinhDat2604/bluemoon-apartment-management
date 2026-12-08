@@ -31,7 +31,11 @@ import type {
   CreateCampaignPayload,
   FeeType,
 } from '../types/api';
-import { formatCurrency, formatDate } from '../utils/format';
+import {
+  FEE_TYPE_META,
+  formatCurrency,
+  formatDate,
+} from '../utils/format';
 
 const { Text } = Typography;
 const { RangePicker } = DatePicker;
@@ -40,13 +44,11 @@ const FEE_TYPE_OPTIONS: Array<{ value: FeeType; label: string }> = [
   { value: 'PHI_DICH_VU', label: 'Phí dịch vụ' },
   { value: 'PHI_QUAN_LY', label: 'Phí quản lý' },
   { value: 'QUY_TU_NGUYEN', label: 'Quỹ tự nguyện' },
+  { value: 'PHI_GUI_XE', label: 'Phí gửi xe' },
+  { value: 'TIEN_DIEN', label: 'Tiền điện' },
+  { value: 'TIEN_NUOC', label: 'Tiền nước' },
+  { value: 'TIEN_INTERNET', label: 'Tiền Internet' },
 ];
-
-const FEE_TYPE_META: Record<FeeType, { label: string; color: string }> = {
-  PHI_QUAN_LY: { label: 'Phí quản lý', color: 'blue' },
-  PHI_DICH_VU: { label: 'Phí dịch vụ', color: 'cyan' },
-  QUY_TU_NGUYEN: { label: 'Quỹ tự nguyện', color: 'purple' },
-};
 
 interface CreateCampaignFormValues {
   title: string;

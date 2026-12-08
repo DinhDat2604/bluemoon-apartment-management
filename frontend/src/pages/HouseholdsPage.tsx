@@ -30,16 +30,23 @@ import {
 import type { ColumnsType } from 'antd/es/table';
 import { useCallback, useEffect, useState } from 'react';
 import { householdsApi } from '../api/householdsApi';
+import { vehiclesApi } from '../api/vehiclesApi';
 import type {
   CreateHouseholdPayload,
-  FeeType,
   HouseholdDetail,
   HouseholdItem,
+  HouseholdVehiclesResponse,
   PaymentHistoryItem,
   ResidentItem,
   ResidentStatus,
+  VehicleItem,
 } from '../types/api';
-import { formatCurrency, formatDate, formatDateTime } from '../utils/format';
+import {
+  FEE_TYPE_META,
+  formatCurrency,
+  formatDate,
+  formatDateTime,
+} from '../utils/format';
 
 const { Text } = Typography;
 
@@ -56,12 +63,6 @@ const RESIDENT_STATUS_META: Record<
   TAM_TRU: { label: 'Tạm trú', color: 'blue' },
   TAM_VANG: { label: 'Tạm vắng', color: 'orange' },
   CHUYEN_DI: { label: 'Chuyển đi', color: 'default' },
-};
-
-const FEE_TYPE_META: Record<FeeType, { label: string; color: string }> = {
-  PHI_QUAN_LY: { label: 'Phí quản lý', color: 'blue' },
-  PHI_DICH_VU: { label: 'Phí dịch vụ', color: 'cyan' },
-  QUY_TU_NGUYEN: { label: 'Quỹ tự nguyện', color: 'purple' },
 };
 
 export function HouseholdsPage() {
@@ -87,6 +88,8 @@ export function HouseholdsPage() {
   const [paymentHistory, setPaymentHistory] = useState<PaymentHistoryItem[]>(
     [],
   );
+  const [householdVehicles, setHouseholdVehicles] =
+    useState<HouseholdVehiclesResponse | null>(null);
 
   const fetchHouseholds = useCallback(async () => {
     setLoading(true);
@@ -186,13 +189,16 @@ export function HouseholdsPage() {
     setDrawerLoading(true);
     setDetail(null);
     setPaymentHistory([]);
+    setHouseholdVehicles(null);
     try {
-      const [detailRes, historyRes] = await Promise.all([
+      const [detailRes, historyRes, vehiclesRes] = await Promise.all([
         householdsApi.getHouseholdDetail(id),
         householdsApi.getHouseholdPaymentHistory(id),
+        vehiclesApi.getHouseholdVehicles(id),
       ]);
       setDetail(detailRes);
       setPaymentHistory(historyRes);
+      setHouseholdVehicles(vehiclesRes);
     } catch {
       // Lỗi đã được hiển thị qua axiosClient interceptor
     } finally {
@@ -375,6 +381,59 @@ export function HouseholdsPage() {
       key: 'collector',
       width: 130,
       render: (_, record) => record.collector?.fullName ?? '—',
+    },
+  ];
+
+  const vehicleColumns: ColumnsType<VehicleItem> = [
+    {
+      title: 'Biển số xe',
+      dataIndex: 'licensePlate',
+      key: 'licensePlate',
+      width: 140,
+      render: (plate: string) => (
+        <Tag color="blue" style={{ fontWeight: 700 }}>
+          {plate}
+        </Tag>
+      ),
+    },
+    {
+      title: 'Loại xe',
+      dataIndex: 'vehicleType',
+      key: 'vehicleType',
+      width: 105,
+      render: (type: VehicleItem['vehicleType']) =>
+        type === 'XE_MAY' ? (
+          <Tag color="blue">Xe máy</Tag>
+        ) : (
+          <Tag color="purple">Ô tô</Tag>
+        ),
+    },
+    {
+      title: 'Hãng xe',
+      dataIndex: 'brand',
+      key: 'brand',
+      render: (brand: string | null) => brand || '—',
+    },
+    {
+      title: 'Phí tháng',
+      dataIndex: 'monthlyFee',
+      key: 'monthlyFee',
+      align: 'right',
+      width: 130,
+      render: (fee: number) => (
+        <Text strong style={{ color: '#16a34a' }}>
+          {formatCurrency(Number(fee))}
+        </Text>
+      ),
+    },
+    {
+      title: 'Trạng thái',
+      dataIndex: 'isActive',
+      key: 'isActive',
+      align: 'center',
+      width: 105,
+      render: (active: boolean) =>
+        active ? <Tag color="green">Đang gửi</Tag> : <Tag>Đã ngừng</Tag>,
     },
   ];
 
@@ -642,6 +701,47 @@ export function HouseholdsPage() {
                       size="small"
                       scroll={{ x: 560 }}
                     />
+                  ),
+                },
+                {
+                  key: 'vehicles',
+                  label: `Phương tiện đăng ký (${householdVehicles?.vehicles.length ?? 0})`,
+                  children: (
+                    <Space
+                      orientation="vertical"
+                      size={12}
+                      style={{ width: '100%' }}
+                    >
+                      <Table<VehicleItem>
+                        rowKey="id"
+                        columns={vehicleColumns}
+                        dataSource={householdVehicles?.vehicles ?? []}
+                        pagination={false}
+                        size="small"
+                        scroll={{ x: 560 }}
+                      />
+                      <div
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          padding: '10px 14px',
+                          borderRadius: 8,
+                          background: '#f8fafc',
+                          border: '1px solid #e2e8f0',
+                        }}
+                      >
+                        <Text strong>Tổng phí gửi xe hàng tháng:</Text>
+                        <Text
+                          strong
+                          style={{ fontSize: 16, color: '#1e3a8a' }}
+                        >
+                          {formatCurrency(
+                            Number(householdVehicles?.totalMonthlyFee ?? 0),
+                          )}
+                        </Text>
+                      </div>
+                    </Space>
                   ),
                 },
               ]}

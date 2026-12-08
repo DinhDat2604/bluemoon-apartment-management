@@ -25,7 +25,16 @@ export type ResidentStatus =
   | 'TAM_VANG'
   | 'CHUYEN_DI';
 
-export type FeeType = 'PHI_DICH_VU' | 'PHI_QUAN_LY' | 'QUY_TU_NGUYEN';
+export type FeeType =
+  | 'PHI_DICH_VU'
+  | 'PHI_QUAN_LY'
+  | 'QUY_TU_NGUYEN'
+  | 'PHI_GUI_XE'
+  | 'TIEN_DIEN'
+  | 'TIEN_NUOC'
+  | 'TIEN_INTERNET';
+
+export type VehicleType = 'XE_MAY' | 'O_TO';
 
 export type PaymentStatus = 'CHUA_DONG' | 'DA_DONG';
 
@@ -76,6 +85,11 @@ export interface OverviewStatistics {
   totalMandatoryCollected: number;
   totalMandatoryPending: number;
   totalVoluntaryCollected: number;
+  motorbikeCount?: number;
+  carCount?: number;
+  totalActiveVehicles?: number;
+  totalParkingCollected?: number;
+  totalUtilityCollected?: number;
 }
 
 export interface CampaignItem {
@@ -234,6 +248,7 @@ export interface FeeRecordItem {
   status: PaymentStatus;
   paidAt: string | null;
   collectorId: number | null;
+  note?: string | null;
   household: {
     id: number;
     apartmentCode: string;
@@ -280,4 +295,56 @@ export interface ReceiptDetail {
   amountPaid: number;
   paidAt: string | null;
   collectorName: string | null;
+}
+
+export type FeeRecord = FeeRecordItem;
+
+export interface VehicleItem {
+  id: number;
+  householdId: number;
+  vehicleType: VehicleType;
+  licensePlate: string;
+  brand: string | null;
+  isActive: boolean;
+  registeredAt: string;
+  monthlyFee: number;
+  household?: {
+    id: number;
+    apartmentCode: string;
+    floor: number;
+    ownerName: string;
+  };
+}
+
+export type Vehicle = VehicleItem;
+
+export interface HouseholdVehiclesResponse {
+  household: {
+    id: number;
+    apartmentCode: string;
+    floor: number;
+    ownerName: string;
+  };
+  vehicles: VehicleItem[];
+  totalMonthlyFee: number;
+}
+
+export interface CreateVehiclePayload {
+  householdId: number;
+  vehicleType: VehicleType;
+  licensePlate: string;
+  brand?: string;
+}
+
+export interface UpdateVehiclePayload extends Partial<CreateVehiclePayload> {
+  isActive?: boolean;
+}
+
+export interface QueryVehicleParams {
+  page?: number;
+  limit?: number;
+  keyword?: string;
+  vehicleType?: VehicleType;
+  householdId?: number;
+  isActive?: boolean;
 }
