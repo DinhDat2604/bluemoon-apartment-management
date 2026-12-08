@@ -1,8 +1,11 @@
 import {
   CheckCircleOutlined,
   DollarOutlined,
+  DownloadOutlined,
+  EditOutlined,
   HeartOutlined,
   PrinterOutlined,
+  UploadOutlined,
   WalletOutlined,
 } from '@ant-design/icons';
 import {
@@ -19,8 +22,10 @@ import {
   Table,
   Tag,
   Typography,
+  Upload,
   message,
 } from 'antd';
+import type { UploadProps } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -34,6 +39,7 @@ import type {
   PayBatchItemPayload,
   PaymentStatus,
   ReceiptDetail,
+  UpdateAmountDuePayload,
 } from '../types/api';
 import { formatCurrency, formatDateTime } from '../utils/format';
 
@@ -94,9 +100,29 @@ export function CollectionsPage() {
   const [receiptLoading, setReceiptLoading] = useState(false);
   const [receipt, setReceipt] = useState<ReceiptDetail | null>(null);
 
+  // Modal Chỉnh sửa mức thu hộ / Diễn giải
+  const [editAmountModalOpen, setEditAmountModalOpen] = useState(false);
+  const [updatingAmountDue, setUpdatingAmountDue] = useState(false);
+  const [editingRecord, setEditingRecord] = useState<FeeRecordItem | null>(
+    null,
+  );
+  const [editAmountForm] = Form.useForm<UpdateAmountDuePayload>();
+
+  // Trạng thái tải mẫu / import Excel thu hộ
+  const [downloadingTemplate, setDownloadingTemplate] = useState(false);
+  const [importingBills, setImportingBills] = useState(false);
+
   const selectedCampaign = useMemo(
     () => campaigns.find((c) => c.id === selectedCampaignId) ?? null,
     [campaigns, selectedCampaignId],
+  );
+
+  const isUtilityCampaign = useMemo(
+    () =>
+      selectedCampaign?.feeType === 'TIEN_DIEN' ||
+      selectedCampaign?.feeType === 'TIEN_NUOC' ||
+      selectedCampaign?.feeType === 'TIEN_INTERNET',
+    [selectedCampaign],
   );
 
   // Tải danh sách đợt thu một lần khi mount
@@ -320,6 +346,85 @@ export function CollectionsPage() {
     }
   };
 
+  // Mở Modal chỉnh sửa số tiền phải đóng
+  const openEditAmountModal = (record: FeeRecordItem) => {
+    setEditingRecord(record);
+    editAmountForm.setFieldsValue({
+      amountDue: Number(record.amountDue),
+      note: record.note ?? '',
+    });
+    setEditAmountModalOpen(true);
+  };
+
+  const handleEditAmountSubmit = async (values: UpdateAmountDuePayload) => {
+    if (!editingRecord) return;
+    setUpdatingAmountDue(true);
+    try {
+      await collectionsApi.updateRecordAmountDue(editingRecord.id, {
+        amountDue: Number(values.amountDue),
+        note: values.note?.trim() ?? '',
+      });
+      message.success('Cập nhật số tiền phải đóng thành công!');
+      setEditAmountModalOpen(false);
+      editAmountForm.resetFields();
+      await fetchRecords();
+    } catch {
+      // Lỗi đã được hiển thị qua axiosClient interceptor
+    } finally {
+      setUpdatingAmountDue(false);
+    }
+  };
+
+  const handleDownloadTemplate = async () => {
+    if (!selectedCampaignId) return;
+    setDownloadingTemplate(true);
+    try {
+      await collectionsApi.downloadBillTemplate(selectedCampaignId);
+      message.success('Tải file Excel mẫu thành công!');
+    } catch {
+      message.error('Không thể tải file Excel mẫu, vui lòng thử lại');
+    } finally {
+      setDownloadingTemplate(false);
+    }
+  };
+
+  const handleImportUpload: UploadProps['customRequest'] = async ({
+    file,
+    onSuccess,
+    onError,
+  }) => {
+    if (!selectedCampaignId) return;
+    setImportingBills(true);
+    try {
+      const result = await collectionsApi.importCampaignBills(
+        selectedCampaignId,
+        file as File,
+      );
+      message.success(
+        `Import hoàn tất: cập nhật ${result.updatedCount} căn hộ${result.skippedCount > 0 ? `, bỏ qua ${result.skippedCount} dòng` : ''}.`,
+      );
+      if (result.errors.length > 0) {
+        Modal.warning({
+          title: `Có ${result.errors.length} dòng bị bỏ qua hoặc lỗi`,
+          width: 560,
+          content: (
+            <ul style={{ paddingLeft: 18, maxHeight: 240, overflowY: 'auto' }}>
+              {result.errors.map((err, idx) => (
+                <li key={idx}>{err}</li>
+              ))}
+            </ul>
+          ),
+        });
+      }
+      onSuccess?.(result);
+      await fetchRecords();
+    } catch (err) {
+      onError?.(err as Error);
+    } finally {
+      setImportingBills(false);
+    }
+  };
+
   const columns: ColumnsType<FeeRecordItem> = [
     {
       title: 'Mã căn hộ',
@@ -347,14 +452,33 @@ export function CollectionsPage() {
       title: 'Phải đóng',
       dataIndex: 'amountDue',
       key: 'amountDue',
-      width: 135,
+      width: 155,
       align: 'right',
-      render: (amountDue: number | string) =>
+      render: (amountDue: number | string, record) =>
         selectedCampaign?.isMandatory ? (
-          formatCurrency(amountDue)
+          <Space size={4}>
+            <Text>{formatCurrency(amountDue)}</Text>
+            {record.status !== 'DA_DONG' && (
+              <Button
+                type="text"
+                size="small"
+                icon={<EditOutlined style={{ color: '#1e3a8a' }} />}
+                title="Chỉnh sửa số tiền phải đóng"
+                onClick={() => openEditAmountModal(record)}
+              />
+            )}
+          </Space>
         ) : (
           <Tag color="purple">Tùy tâm</Tag>
         ),
+    },
+    {
+      title: 'Diễn giải',
+      dataIndex: 'note',
+      key: 'note',
+      width: 210,
+      ellipsis: true,
+      render: (note?: string | null) => note || '-',
     },
     {
       title: 'Đã đóng',
@@ -513,13 +637,42 @@ export function CollectionsPage() {
             />
           </Space>
 
-          <Button
-            type="primary"
-            icon={<WalletOutlined />}
-            onClick={openBatchModal}
-          >
-            Thu gộp nhiều quỹ tự nguyện
-          </Button>
+          <Space wrap size={8}>
+            {isUtilityCampaign && selectedCampaignId && (
+              <>
+                <Button
+                  icon={<DownloadOutlined />}
+                  loading={downloadingTemplate}
+                  onClick={handleDownloadTemplate}
+                >
+                  Tải file Excel mẫu
+                </Button>
+                <Upload
+                  accept=".xlsx"
+                  showUploadList={false}
+                  customRequest={handleImportUpload}
+                >
+                  <Button
+                    icon={<UploadOutlined />}
+                    loading={importingBills}
+                    style={{
+                      borderColor: '#1e3a8a',
+                      color: '#1e3a8a',
+                    }}
+                  >
+                    Import hóa đơn Excel
+                  </Button>
+                </Upload>
+              </>
+            )}
+            <Button
+              type="primary"
+              icon={<WalletOutlined />}
+              onClick={openBatchModal}
+            >
+              Thu gộp nhiều quỹ tự nguyện
+            </Button>
+          </Space>
         </div>
 
         <Table<FeeRecordItem>
@@ -527,7 +680,7 @@ export function CollectionsPage() {
           columns={columns}
           dataSource={records}
           loading={recordsLoading}
-          scroll={{ x: 1120 }}
+          scroll={{ x: 1320 }}
           pagination={{
             current: page,
             pageSize: limit,
@@ -812,6 +965,18 @@ export function CollectionsPage() {
                 <Text type="secondary">Nội dung khoản thu:</Text>
                 <Text strong>{receipt.campaignTitle}</Text>
               </div>
+              {receipt.note && (
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    gap: 16,
+                  }}
+                >
+                  <Text type="secondary">Diễn giải:</Text>
+                  <Text style={{ textAlign: 'right' }}>{receipt.note}</Text>
+                </div>
+              )}
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                 <Text type="secondary">Ngày giờ thu:</Text>
                 <Text>{formatDateTime(receipt.paidAt)}</Text>
@@ -878,6 +1043,80 @@ export function CollectionsPage() {
             </div>
           </div>
         )}
+      </Modal>
+
+      {/* Modal Chỉnh sửa mức thu hộ / Diễn giải */}
+      <Modal
+        title="Chỉnh sửa số tiền phải đóng"
+        open={editAmountModalOpen}
+        onCancel={() => setEditAmountModalOpen(false)}
+        onOk={() => editAmountForm.submit()}
+        okText="Lưu thay đổi"
+        cancelText="Hủy"
+        confirmLoading={updatingAmountDue}
+        destroyOnHidden
+      >
+        {editingRecord && (
+          <div
+            style={{
+              background: '#f8fafc',
+              border: '1px solid #e2e8f0',
+              borderRadius: 8,
+              padding: '10px 14px',
+              marginBottom: 16,
+              marginTop: 8,
+            }}
+          >
+            <div>
+              <Text type="secondary">Căn hộ: </Text>
+              <Text strong style={{ color: '#1e3a8a' }}>
+                {editingRecord.household.apartmentCode}
+              </Text>{' '}
+              — Chủ hộ: <Text strong>{editingRecord.household.ownerName}</Text>
+            </div>
+            <div>
+              <Text type="secondary">Đợt thu: </Text>
+              <Text strong>{selectedCampaign?.title}</Text>
+            </div>
+          </div>
+        )}
+
+        <Form<UpdateAmountDuePayload>
+          form={editAmountForm}
+          layout="vertical"
+          onFinish={handleEditAmountSubmit}
+          requiredMark={false}
+        >
+          <Form.Item
+            label="Số tiền phải đóng (VNĐ)"
+            name="amountDue"
+            rules={[
+              { required: true, message: 'Vui lòng nhập số tiền phải đóng' },
+              {
+                type: 'number',
+                min: 0,
+                message: 'Số tiền phải lớn hơn hoặc bằng 0',
+              },
+            ]}
+          >
+            <InputNumber
+              min={0}
+              step={10000}
+              style={{ width: '100%' }}
+              formatter={(val) =>
+                val ? `${val}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',') : ''
+              }
+            />
+          </Form.Item>
+
+          <Form.Item
+            label="Diễn giải / Ghi chú chỉ số"
+            name="note"
+            style={{ marginBottom: 0 }}
+          >
+            <Input placeholder="Ví dụ: Chỉ số điện T12: 180 kWh" />
+          </Form.Item>
+        </Form>
       </Modal>
     </Space>
   );

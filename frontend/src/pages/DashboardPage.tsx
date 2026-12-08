@@ -1,9 +1,11 @@
 import {
+  CarOutlined,
   CheckCircleOutlined,
   DollarOutlined,
   HeartOutlined,
   HomeOutlined,
   TeamOutlined,
+  ThunderboltOutlined,
 } from '@ant-design/icons';
 import {
   Button,
@@ -273,6 +275,81 @@ export function DashboardPage() {
             />
             <Text type="secondary" style={{ fontSize: 13, marginTop: 8, display: 'block' }}>
               Tổng vận động các đợt quỹ
+            </Text>
+          </Card>
+        </Col>
+      </Row>
+
+      {/* Hàng 1b: KPI v2.0 (Gửi xe, Thu hộ & Phương tiện) */}
+      <Row gutter={[16, 16]}>
+        <Col xs={24} md={8}>
+          <Card
+            loading={loading}
+            style={{
+              borderRadius: 12,
+              boxShadow: '0 2px 10px rgba(15, 41, 74, 0.05)',
+              height: '100%',
+            }}
+          >
+            <Statistic
+              title="Phí gửi xe đã thu"
+              value={formatCurrency(Number(overview?.totalParkingCollected ?? 0))}
+              prefix={
+                <CarOutlined style={{ color: '#1e3a8a', marginRight: 6 }} />
+              }
+              styles={{ content: { color: '#1e3a8a', fontWeight: 700 } }}
+            />
+            <Text type="secondary" style={{ fontSize: 13, marginTop: 8, display: 'block' }}>
+              Doanh thu bãi xe tháng
+            </Text>
+          </Card>
+        </Col>
+
+        <Col xs={24} md={8}>
+          <Card
+            loading={loading}
+            style={{
+              borderRadius: 12,
+              boxShadow: '0 2px 10px rgba(15, 41, 74, 0.05)',
+              height: '100%',
+            }}
+          >
+            <Statistic
+              title="Thu hộ Điện / Nước / Internet"
+              value={formatCurrency(Number(overview?.totalUtilityCollected ?? 0))}
+              prefix={
+                <ThunderboltOutlined
+                  style={{ color: '#d97706', marginRight: 6 }}
+                />
+              }
+              styles={{ content: { color: '#d97706', fontWeight: 700 } }}
+            />
+            <Text type="secondary" style={{ fontSize: 13, marginTop: 8, display: 'block' }}>
+              Tổng tiền thu hộ đã hoàn thành
+            </Text>
+          </Card>
+        </Col>
+
+        <Col xs={24} md={8}>
+          <Card
+            loading={loading}
+            style={{
+              borderRadius: 12,
+              boxShadow: '0 2px 10px rgba(15, 41, 74, 0.05)',
+              height: '100%',
+            }}
+          >
+            <Statistic
+              title="Phương tiện đang gửi"
+              value={overview?.totalActiveVehicles ?? 0}
+              suffix="xe"
+              prefix={
+                <CarOutlined style={{ color: '#0284c7', marginRight: 6 }} />
+              }
+              styles={{ content: { color: '#0f294a', fontWeight: 700 } }}
+            />
+            <Text type="secondary" style={{ fontSize: 13, marginTop: 8, display: 'block' }}>
+              {overview?.motorbikeCount ?? 0} xe máy · {overview?.carCount ?? 0} ô tô
             </Text>
           </Card>
         </Col>

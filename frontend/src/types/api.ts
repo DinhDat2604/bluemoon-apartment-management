@@ -295,6 +295,18 @@ export interface ReceiptDetail {
   amountPaid: number;
   paidAt: string | null;
   collectorName: string | null;
+  note?: string | null;
+}
+
+export interface UpdateAmountDuePayload {
+  amountDue: number;
+  note?: string;
+}
+
+export interface ImportBillsResult {
+  updatedCount: number;
+  skippedCount: number;
+  errors: string[];
 }
 
 export type FeeRecord = FeeRecordItem;

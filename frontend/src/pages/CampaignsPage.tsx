@@ -5,6 +5,7 @@ import {
   PlusOutlined,
 } from '@ant-design/icons';
 import {
+  Alert,
   Button,
   Card,
   DatePicker,
@@ -44,10 +45,10 @@ const FEE_TYPE_OPTIONS: Array<{ value: FeeType; label: string }> = [
   { value: 'PHI_DICH_VU', label: 'Phí dịch vụ' },
   { value: 'PHI_QUAN_LY', label: 'Phí quản lý' },
   { value: 'QUY_TU_NGUYEN', label: 'Quỹ tự nguyện' },
-  { value: 'PHI_GUI_XE', label: 'Phí gửi xe' },
-  { value: 'TIEN_DIEN', label: 'Tiền điện' },
-  { value: 'TIEN_NUOC', label: 'Tiền nước' },
-  { value: 'TIEN_INTERNET', label: 'Tiền Internet' },
+  { value: 'PHI_GUI_XE', label: 'Phí gửi xe tháng' },
+  { value: 'TIEN_DIEN', label: 'Thu hộ Tiền điện' },
+  { value: 'TIEN_NUOC', label: 'Thu hộ Tiền nước' },
+  { value: 'TIEN_INTERNET', label: 'Thu hộ Internet' },
 ];
 
 interface CreateCampaignFormValues {
@@ -276,8 +277,13 @@ export function CampaignsPage() {
     },
   ];
 
-  const isMandatorySelected =
+  const isAreaBasedSelected =
     watchedFeeType === 'PHI_DICH_VU' || watchedFeeType === 'PHI_QUAN_LY';
+  const isParkingSelected = watchedFeeType === 'PHI_GUI_XE';
+  const isUtilitySelected =
+    watchedFeeType === 'TIEN_DIEN' ||
+    watchedFeeType === 'TIEN_NUOC' ||
+    watchedFeeType === 'TIEN_INTERNET';
 
   return (
     <Space orientation="vertical" size={16} style={{ width: '100%' }}>
@@ -372,7 +378,7 @@ export function CampaignsPage() {
             <Select options={FEE_TYPE_OPTIONS} />
           </Form.Item>
 
-          {isMandatorySelected && (
+          {isAreaBasedSelected && (
             <Form.Item
               label="Đơn giá (đ/m²)"
               name="unitPrice"
@@ -396,6 +402,26 @@ export function CampaignsPage() {
                 placeholder="Nhập đơn giá theo m²"
               />
             </Form.Item>
+          )}
+
+          {isParkingSelected && (
+            <Alert
+              type="info"
+              showIcon
+              style={{ marginBottom: 16 }}
+              title="Tính phí gửi xe tự động theo phương tiện đăng ký"
+              description="Hệ thống sẽ tự động tính 70.000đ/xe máy và 1.200.000đ/ô tô dựa trên danh sách xe đang hoạt động của từng hộ gia đình."
+            />
+          )}
+
+          {isUtilitySelected && (
+            <Alert
+              type="info"
+              showIcon
+              style={{ marginBottom: 16 }}
+              title="Đợt thu hộ theo hóa đơn nhà cung cấp"
+              description="Sau khi tạo đợt thu, Ban quản trị chuyển sang màn hình Thu phí để nhập số tiền từng hộ hoặc import file Excel từ nhà cung cấp."
+            />
           )}
 
           <Form.Item
