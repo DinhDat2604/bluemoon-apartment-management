@@ -11,6 +11,7 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { CreateResidentDto } from './dto/create-resident.dto';
 import { QueryResidentDto } from './dto/query-resident.dto';
 import { UpdateResidentStatusDto } from './dto/update-resident-status.dto';
@@ -31,10 +32,19 @@ export class ResidentsController {
     return this.residentsService.findAll(query);
   }
 
+  @Get(':id/history')
+  @ApiOperation({ summary: 'Xem lịch sử biến động cư trú của nhân khẩu' })
+  getHistory(@Param('id', ParseIntPipe) id: number) {
+    return this.residentsService.getHistory(id);
+  }
+
   @Post()
   @ApiOperation({ summary: 'Thêm nhân khẩu mới vào hộ gia đình' })
-  create(@Body() dto: CreateResidentDto) {
-    return this.residentsService.create(dto);
+  create(
+    @Body() dto: CreateResidentDto,
+    @CurrentUser('id') userId: number,
+  ) {
+    return this.residentsService.create(dto, userId);
   }
 
   @Put(':id')
@@ -44,8 +54,9 @@ export class ResidentsController {
   update(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdateResidentDto,
+    @CurrentUser('id') userId: number,
   ) {
-    return this.residentsService.update(id, dto);
+    return this.residentsService.update(id, dto, userId);
   }
 
   @Patch(':id/status')
@@ -55,8 +66,9 @@ export class ResidentsController {
   updateStatus(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdateResidentStatusDto,
+    @CurrentUser('id') userId: number,
   ) {
-    return this.residentsService.updateStatus(id, dto);
+    return this.residentsService.updateStatus(id, dto, userId);
   }
 
   @Delete(':id')

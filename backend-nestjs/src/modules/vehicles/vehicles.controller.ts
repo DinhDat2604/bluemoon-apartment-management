@@ -10,6 +10,8 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Role } from '../../../generated/prisma/client';
+import { Roles } from '../auth/decorators/roles.decorator';
 import { CreateVehicleDto } from './dto/create-vehicle.dto';
 import { QueryVehicleDto } from './dto/query-vehicle.dto';
 import { UpdateVehicleDto } from './dto/update-vehicle.dto';
@@ -57,8 +59,9 @@ export class VehiclesController {
     return this.vehiclesService.update(id, dto);
   }
 
+  @Roles(Role.ADMIN_BQT)
   @Delete('vehicles/:id')
-  @ApiOperation({ summary: 'Xóa bản ghi phương tiện' })
+  @ApiOperation({ summary: 'Xóa bản ghi phương tiện (chỉ ADMIN_BQT)' })
   remove(@Param('id', ParseIntPipe) id: number) {
     return this.vehiclesService.remove(id);
   }

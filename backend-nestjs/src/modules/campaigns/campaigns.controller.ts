@@ -9,7 +9,9 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Role } from '../../../generated/prisma/client';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { Roles } from '../auth/decorators/roles.decorator';
 import { CampaignsService } from './campaigns.service';
 import { CreateCampaignDto } from './dto/create-campaign.dto';
 import { QueryCampaignDto } from './dto/query-campaign.dto';
@@ -20,9 +22,11 @@ import { QueryCampaignDto } from './dto/query-campaign.dto';
 export class CampaignsController {
   constructor(private readonly campaignsService: CampaignsService) {}
 
+  @Roles(Role.ADMIN_BQT)
   @Post()
   @ApiOperation({
-    summary: 'Tạo đợt thu mới và sinh tự động danh sách phiếu thu cho toàn bộ hộ',
+    summary:
+      'Tạo đợt thu mới và sinh tự động danh sách phiếu thu cho toàn bộ hộ (chỉ ADMIN_BQT)',
   })
   create(
     @Body() dto: CreateCampaignDto,
@@ -45,9 +49,15 @@ export class CampaignsController {
     return this.campaignsService.findOne(id);
   }
 
+  @Roles(Role.ADMIN_BQT)
   @Delete(':id')
-  @ApiOperation({ summary: 'Xóa đợt thu (chỉ cho phép khi chưa có hộ nào đóng)' })
-  remove(@Param('id', ParseIntPipe) id: number) {
-    return this.campaignsService.remove(id);
+  @ApiOperation({
+    summary: 'Xóa đợt thu (chỉ ADMIN_BQT, khi chưa có hộ nào đóng)',
+  })
+  remove(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser('id') userId: number,
+  ) {
+    return this.campaignsService.remove(id, userId);
   }
 }

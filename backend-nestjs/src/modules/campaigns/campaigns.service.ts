@@ -11,6 +11,7 @@ import {
 } from '../../../generated/prisma/client';
 import { createPaginatedResponse } from '../../common/dto/pagination.dto';
 import { PrismaService } from '../../prisma/prisma.service';
+import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { CreateCampaignDto } from './dto/create-campaign.dto';
 import { QueryCampaignDto } from './dto/query-campaign.dto';
 
@@ -22,7 +23,10 @@ const CREATED_BY_SELECT = {
 
 @Injectable()
 export class CampaignsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly auditLogsService: AuditLogsService,
+  ) {}
 
   private formatCampaignSummary<
     T extends {
@@ -281,10 +285,10 @@ export class CampaignsService {
     return this.formatCampaignSummary(campaign);
   }
 
-  async remove(id: number) {
+  async remove(id: number, userId: number) {
     const existing = await this.prisma.feeCampaign.findUnique({
       where: { id },
-      select: { id: true },
+      select: { id: true, title: true, feeType: true },
     });
 
     if (!existing) {
@@ -310,9 +314,22 @@ export class CampaignsService {
         where: { campaignId: id },
       });
 
-      return tx.feeCampaign.delete({
+      const deleted = await tx.feeCampaign.delete({
         where: { id },
       });
+
+      await this.auditLogsService.logAction(
+        {
+          userId,
+          action: 'DELETE_CAMPAIGN',
+          entityType: 'FeeCampaign',
+          entityId: id,
+          details: `Xóa đợt thu "${existing.title}" (${existing.feeType})`,
+        },
+        tx,
+      );
+
+      return deleted;
     });
   }
 }

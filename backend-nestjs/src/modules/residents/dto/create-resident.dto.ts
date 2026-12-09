@@ -72,4 +72,12 @@ export class CreateResidentDto {
   @IsOptional()
   @IsString({ message: 'note phải là chuỗi ký tự' })
   note?: string;
+
+  @ApiPropertyOptional({
+    example: '2027-06-30',
+    description: 'Ngày hết hạn tạm trú (ISO date, nếu là nhân khẩu tạm trú)',
+  })
+  @IsOptional()
+  @IsDateString({}, { message: 'tempResidenceEndDate phải là ngày hợp lệ (YYYY-MM-DD)' })
+  tempResidenceEndDate?: string;
 }

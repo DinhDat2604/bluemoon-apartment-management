@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsOptional, IsString } from 'class-validator';
+import { IsDateString, IsEnum, IsOptional, IsString } from 'class-validator';
 import { ResidentStatus } from '../../../../generated/prisma/client';
 
 export class UpdateResidentStatusDto {
@@ -18,4 +18,12 @@ export class UpdateResidentStatusDto {
   @IsOptional()
   @IsString({ message: 'note phải là chuỗi ký tự' })
   note?: string;
+
+  @ApiPropertyOptional({
+    example: '2027-06-30',
+    description: 'Ngày hết hạn tạm trú (ISO date, áp dụng khi khai báo tạm trú)',
+  })
+  @IsOptional()
+  @IsDateString({}, { message: 'tempResidenceEndDate phải là ngày hợp lệ (YYYY-MM-DD)' })
+  tempResidenceEndDate?: string;
 }

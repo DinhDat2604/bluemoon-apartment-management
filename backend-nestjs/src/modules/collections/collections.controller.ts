@@ -23,7 +23,9 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import type { Response } from 'express';
+import { Role } from '../../../generated/prisma/client';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { Roles } from '../auth/decorators/roles.decorator';
 import { CollectionsService } from './collections.service';
 import { PayBatchDto } from './dto/pay-batch.dto';
 import { PaySingleRecordDto } from './dto/pay-single-record.dto';
@@ -87,8 +89,9 @@ export class CollectionsController {
   importBills(
     @Param('campaignId', ParseIntPipe) campaignId: number,
     @UploadedFile() file: Express.Multer.File,
+    @CurrentUser('id') userId: number,
   ) {
-    return this.collectionsService.importBills(campaignId, file);
+    return this.collectionsService.importBills(campaignId, file, userId);
   }
 
   @Post('records/pay-batch')
@@ -115,14 +118,16 @@ export class CollectionsController {
   }
 
   @Patch('records/:recordId/amount-due')
+  @Roles(Role.ADMIN_BQT)
   @ApiOperation({
     summary: 'Cập nhật số tiền phải đóng và diễn giải cho phiếu thu chưa đóng',
   })
   updateAmountDue(
     @Param('recordId', ParseIntPipe) recordId: number,
     @Body() dto: UpdateAmountDueDto,
+    @CurrentUser('id') userId: number,
   ) {
-    return this.collectionsService.updateAmountDue(recordId, dto);
+    return this.collectionsService.updateAmountDue(recordId, dto, userId);
   }
 
   @Get('records/:recordId/receipt')

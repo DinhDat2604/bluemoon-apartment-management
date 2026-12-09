@@ -54,6 +54,23 @@ async function main() {
     },
   });
 
+  await prisma.user.upsert({
+    where: { username: 'staff' },
+    update: {
+      passwordHash,
+      fullName: 'Trần Văn Nhân Viên',
+      phone: '0912345679',
+      role: Role.STAFF_BQT,
+    },
+    create: {
+      username: 'staff',
+      passwordHash,
+      fullName: 'Trần Văn Nhân Viên',
+      phone: '0912345679',
+      role: Role.STAFF_BQT,
+    },
+  });
+
   // 2. Tạo 10 hộ gia đình mẫu trải đều 30 tầng chung cư BlueMoon
   const householdsData = [
     {
@@ -148,6 +165,12 @@ async function main() {
   );
 
   // 3. Tạo 25 nhân khẩu mẫu phân bổ vào 10 hộ trên
+  const addDays = (days: number) => {
+    const d = new Date();
+    d.setDate(d.getDate() + days);
+    return d;
+  };
+
   const residentsData: Array<{
     apartmentCode: string;
     fullName: string;
@@ -157,6 +180,7 @@ async function main() {
     relationship: string;
     status: ResidentStatus;
     note?: string;
+    tempResidenceEndDate?: Date | null;
   }> = [
     // K101 (2)
     {
@@ -323,6 +347,7 @@ async function main() {
       relationship: 'Chồng',
       status: ResidentStatus.TAM_TRU,
       note: 'Đăng ký tạm trú dài hạn',
+      tempResidenceEndDate: addDays(5),
     },
     {
       apartmentCode: 'P1804',
@@ -353,6 +378,7 @@ async function main() {
       relationship: 'Người thuê',
       status: ResidentStatus.TAM_TRU,
       note: 'Thuê căn hộ làm việc tại Hà Nội',
+      tempResidenceEndDate: addDays(10),
     },
     // P2802 (2)
     {
@@ -420,6 +446,7 @@ async function main() {
           relationship: r.relationship,
           status: r.status,
           note: r.note ?? null,
+          tempResidenceEndDate: r.tempResidenceEndDate ?? null,
         },
         create: {
           householdId: household.id,
@@ -430,6 +457,7 @@ async function main() {
           relationship: r.relationship,
           status: r.status,
           note: r.note ?? null,
+          tempResidenceEndDate: r.tempResidenceEndDate ?? null,
         },
       });
     } else {

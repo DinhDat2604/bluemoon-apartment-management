@@ -47,15 +47,17 @@ enum PaymentStatus {
 }
 
 model User {
-  id               Int           @id @default(autoincrement())
-  username         String        @unique
-  passwordHash     String
-  fullName         String
-  phone            String
-  role             Role          @default(ADMIN_BQT)
-  createdAt        DateTime      @default(now())
-  createdCampaigns FeeCampaign[]
-  collectedFees    FeeRecord[]
+  id                Int               @id @default(autoincrement())
+  username          String            @unique
+  passwordHash      String
+  fullName          String
+  phone             String
+  role              Role              @default(ADMIN_BQT)
+  createdAt         DateTime          @default(now())
+  createdCampaigns  FeeCampaign[]
+  collectedFees     FeeRecord[]
+  residentHistories ResidentHistory[]
+  auditLogs         AuditLog[]
 
   @@map("users")
 }
@@ -76,17 +78,19 @@ model Household {
 }
 
 model Resident {
-  id           Int            @id @default(autoincrement())
-  householdId  Int
-  household    Household      @relation(fields: [householdId], references: [id], onDelete: Restrict)
-  fullName     String
-  dob          DateTime       @db.Date
-  cccd         String?        @unique
-  gender       String
-  relationship String
-  status       ResidentStatus @default(THUONG_TRU)
-  note         String?        @db.Text
-  updatedAt    DateTime       @updatedAt
+  id                   Int               @id @default(autoincrement())
+  householdId          Int
+  household            Household         @relation(fields: [householdId], references: [id], onDelete: Restrict)
+  fullName             String
+  dob                  DateTime          @db.Date
+  cccd                 String?           @unique
+  gender               String
+  relationship         String
+  status               ResidentStatus    @default(THUONG_TRU)
+  note                 String?           @db.Text
+  tempResidenceEndDate DateTime?         @db.Date @map("temp_residence_end_date")
+  updatedAt            DateTime          @updatedAt
+  histories            ResidentHistory[]
 
   @@map("residents")
 }
@@ -136,4 +140,32 @@ model Vehicle {
   registeredAt DateTime    @default(now()) @map("registered_at")
 
   @@map("vehicles")
+}
+
+model ResidentHistory {
+  id          Int             @id @default(autoincrement())
+  residentId  Int             @map("resident_id")
+  resident    Resident        @relation(fields: [residentId], references: [id], onDelete: Cascade)
+  householdId Int             @map("household_id")
+  oldStatus   ResidentStatus? @map("old_status")
+  newStatus   ResidentStatus  @map("new_status")
+  note        String?         @db.Text
+  changedById Int             @map("changed_by_id")
+  changedBy   User            @relation(fields: [changedById], references: [id])
+  createdAt   DateTime        @default(now()) @map("created_at")
+
+  @@map("resident_histories")
+}
+
+model AuditLog {
+  id         Int      @id @default(autoincrement())
+  userId     Int      @map("user_id")
+  user       User     @relation(fields: [userId], references: [id])
+  action     String
+  entityType String   @map("entity_type")
+  entityId   Int?     @map("entity_id")
+  details    String   @db.Text
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@map("audit_logs")
 }

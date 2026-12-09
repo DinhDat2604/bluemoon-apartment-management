@@ -21,6 +21,11 @@ export class StatisticsService {
   }
 
   async getOverview() {
+    const now = new Date();
+    const cutoffDate15Days = new Date(now);
+    cutoffDate15Days.setDate(cutoffDate15Days.getDate() + 15);
+    cutoffDate15Days.setHours(23, 59, 59, 999);
+
     const [
       residentGroups,
       totalHouseholds,
@@ -30,6 +35,11 @@ export class StatisticsService {
       vehicleGroups,
       parkingCollectedAgg,
       utilityCollectedAgg,
+      parkingDebtAgg,
+      utilityDebtAgg,
+      overdueDebtAgg,
+      rawRecentCampaigns,
+      expiringTempResidents,
     ] = await this.prisma.$transaction([
       this.prisma.resident.groupBy({
         by: ['status'],
@@ -84,6 +94,70 @@ export class StatisticsService {
           },
         },
         _sum: { amountPaid: true },
+      }),
+      this.prisma.feeRecord.aggregate({
+        where: {
+          status: { not: PaymentStatus.DA_DONG },
+          campaign: { feeType: FeeType.PHI_GUI_XE },
+        },
+        _sum: { amountDue: true, amountPaid: true },
+      }),
+      this.prisma.feeRecord.aggregate({
+        where: {
+          status: { not: PaymentStatus.DA_DONG },
+          campaign: {
+            feeType: {
+              in: [
+                FeeType.TIEN_DIEN,
+                FeeType.TIEN_NUOC,
+                FeeType.TIEN_INTERNET,
+              ],
+            },
+          },
+        },
+        _sum: { amountDue: true, amountPaid: true },
+      }),
+      this.prisma.feeRecord.aggregate({
+        where: {
+          status: { not: PaymentStatus.DA_DONG },
+          campaign: {
+            isMandatory: true,
+            dueDate: { lt: now },
+          },
+        },
+        _sum: { amountDue: true, amountPaid: true },
+      }),
+      this.prisma.feeCampaign.findMany({
+        take: 5,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          feeRecords: {
+            select: {
+              amountDue: true,
+              amountPaid: true,
+              status: true,
+            },
+          },
+        },
+      }),
+      this.prisma.resident.findMany({
+        where: {
+          status: ResidentStatus.TAM_TRU,
+          tempResidenceEndDate: {
+            not: null,
+            lte: cutoffDate15Days,
+          },
+        },
+        orderBy: { tempResidenceEndDate: 'asc' },
+        include: {
+          household: {
+            select: {
+              id: true,
+              apartmentCode: true,
+              ownerName: true,
+            },
+          },
+        },
       }),
     ]);
 
@@ -142,6 +216,46 @@ export class StatisticsService {
       utilityCollectedAgg._sum.amountPaid ?? 0,
     );
 
+    const parkingDebt =
+      Number(parkingDebtAgg._sum.amountDue ?? 0) -
+      Number(parkingDebtAgg._sum.amountPaid ?? 0);
+    const utilityDebt =
+      Number(utilityDebtAgg._sum.amountDue ?? 0) -
+      Number(utilityDebtAgg._sum.amountPaid ?? 0);
+    const overdueDebt =
+      Number(overdueDebtAgg._sum.amountDue ?? 0) -
+      Number(overdueDebtAgg._sum.amountPaid ?? 0);
+
+    const recentCampaigns = rawRecentCampaigns.map((campaign) => {
+      const { feeRecords, ...campaignInfo } = campaign;
+      const totalRecordsCount = feeRecords.length;
+      const paidHouseholds = feeRecords.filter(
+        (r) => r.status === PaymentStatus.DA_DONG,
+      ).length;
+      const totalExpectedAmount = feeRecords.reduce(
+        (sum, r) => sum + Number(r.amountDue),
+        0,
+      );
+      const totalCollectedAmount = feeRecords.reduce(
+        (sum, r) => sum + Number(r.amountPaid),
+        0,
+      );
+      const enteredBillsCount = feeRecords.filter(
+        (r) => Number(r.amountDue) > 0,
+      ).length;
+
+      return {
+        ...campaignInfo,
+        unitPrice: Number(campaignInfo.unitPrice),
+        totalHouseholds: totalRecordsCount,
+        paidHouseholds,
+        totalExpectedAmount,
+        totalCollectedAmount,
+        enteredBillsCount,
+        totalRecordsCount,
+      };
+    });
+
     return {
       thuongTruCount,
       tamTruCount,
@@ -157,6 +271,11 @@ export class StatisticsService {
       totalActiveVehicles,
       totalParkingCollected,
       totalUtilityCollected,
+      parkingDebt,
+      utilityDebt,
+      overdueDebt,
+      recentCampaigns,
+      expiringTempResidents,
     };
   }
 
