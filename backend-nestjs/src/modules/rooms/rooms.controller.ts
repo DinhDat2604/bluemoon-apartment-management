@@ -19,6 +19,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { CreateRoomDto } from './dto/create-room.dto';
 import { QueryRoomDto } from './dto/query-room.dto';
+import { QueryVisualMapDto } from './dto/query-visual-map.dto';
 import { UpdateRoomDto } from './dto/update-room.dto';
 import { RoomsService } from './rooms.service';
 
@@ -36,6 +37,15 @@ export class RoomsController {
   })
   findAll(@Query() query: QueryRoomDto) {
     return this.roomsService.findAll(query);
+  }
+
+  @Get('visual-map')
+  @ApiOperation({
+    summary:
+      'Lấy sơ đồ trực quan phòng gom nhóm theo Địa chỉ -> Tầng -> Danh sách phòng',
+  })
+  getVisualMap(@Query() query: QueryVisualMapDto) {
+    return this.roomsService.getVisualMap(query);
   }
 
   @Get(':id')

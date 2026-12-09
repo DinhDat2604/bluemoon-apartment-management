@@ -1,15 +1,10 @@
 import {
   ApartmentOutlined,
   BankOutlined,
-  CarOutlined,
-  CheckCircleOutlined,
   DashboardOutlined,
   DollarOutlined,
   DownOutlined,
-  ExclamationCircleOutlined,
-  FileTextOutlined,
   HistoryOutlined,
-  HomeOutlined,
   LockOutlined,
   LogoutOutlined,
   SearchOutlined,
@@ -17,8 +12,8 @@ import {
   UserOutlined,
 } from '@ant-design/icons';
 import {
-  Alert,
   Avatar,
+  Button,
   Descriptions,
   Drawer,
   Dropdown,
@@ -35,20 +30,10 @@ import type { MenuProps } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useEffect, useMemo, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { householdsApi } from '../api/householdsApi';
-import { vehiclesApi } from '../api/vehiclesApi';
+import { roomsApi } from '../api/roomsApi';
 import { useAuth } from '../context/AuthContext';
-import type {
-  FeeNoticeUnpaidItem,
-  HouseholdDetail,
-  HouseholdFeeNotice,
-  HouseholdItem,
-  HouseholdVehiclesResponse,
-  ResidentItem,
-  ResidentStatus,
-  VehicleItem,
-} from '../types/api';
-import { FEE_TYPE_META, formatCurrency, formatDate } from '../utils/format';
+import type { Room, RoomActiveTenantItem } from '../types/api';
+import { formatCurrency, formatDate } from '../utils/format';
 
 const { Sider, Header, Content } = Layout;
 const { Title, Text } = Typography;
@@ -57,12 +42,7 @@ const BASE_SIDEBAR_ITEMS: NonNullable<MenuProps['items']> = [
   {
     key: '/dashboard',
     icon: <DashboardOutlined />,
-    label: 'Tổng quan & Thống kê',
-  },
-  {
-    key: '/households',
-    icon: <HomeOutlined />,
-    label: 'Quản lý Hộ gia đình',
+    label: 'Tổng quan',
   },
   {
     key: '/rooms',
@@ -70,47 +50,24 @@ const BASE_SIDEBAR_ITEMS: NonNullable<MenuProps['items']> = [
     label: 'Quản lý Phòng',
   },
   {
-    key: '/residents',
+    key: '/tenants',
     icon: <TeamOutlined />,
-    label: 'Quản lý Nhân khẩu',
+    label: 'Hồ sơ Khách thuê',
   },
   {
-    key: '/vehicles',
-    icon: <CarOutlined />,
-    label: 'Quản lý Phương tiện',
-  },
-  {
-    key: '/campaigns',
-    icon: <FileTextOutlined />,
-    label: 'Quản lý Khoản thu',
-  },
-  {
-    key: '/collections',
+    key: '/fee-configs',
     icon: <DollarOutlined />,
-    label: 'Thu phí & Gạch nợ',
+    label: 'Cấu hình Đơn giá',
   },
 ];
 
 const PAGE_TITLES: Record<string, string> = {
-  '/dashboard': 'Tổng quan & Thống kê',
-  '/households': 'Quản lý Hộ gia đình',
+  '/dashboard': 'Tổng quan Hệ thống',
   '/rooms': 'Quản lý Phòng',
-  '/residents': 'Quản lý Nhân khẩu',
-  '/vehicles': 'Quản lý Phương tiện',
-  '/campaigns': 'Quản lý Khoản thu',
-  '/collections': 'Thu phí & Gạch nợ',
+  '/tenants': 'Hồ sơ Khách thuê',
+  '/fee-configs': 'Cấu hình Đơn giá',
   '/audit-logs': 'Nhật ký thao tác',
   '/profile': 'Hồ sơ cá nhân & Bảo mật',
-};
-
-const RESIDENT_STATUS_META: Record<
-  ResidentStatus,
-  { label: string; color: string }
-> = {
-  THUONG_TRU: { label: 'Thường trú', color: 'green' },
-  TAM_TRU: { label: 'Tạm trú', color: 'blue' },
-  TAM_VANG: { label: 'Tạm vắng', color: 'orange' },
-  CHUYEN_DI: { label: 'Chuyển đi', color: 'default' },
 };
 
 export function MainLayout() {
@@ -119,45 +76,39 @@ export function MainLayout() {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
 
-  // State cho ô tìm nhanh căn hộ trên Header & Drawer tổng hợp
-  const [householdOptionsList, setHouseholdOptionsList] = useState<
-    HouseholdItem[]
-  >([]);
-  const [householdsLoading, setHouseholdsLoading] = useState(false);
-  const [selectedQuickId, setSelectedQuickId] = useState<number | undefined>(
+  // State tra cứu nhanh phòng từ Header
+  const [roomsList, setRoomsList] = useState<Room[]>([]);
+  const [roomsLoading, setRoomsLoading] = useState(false);
+  const [selectedRoomId, setSelectedRoomId] = useState<number | undefined>(
     undefined,
   );
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerLoading, setDrawerLoading] = useState(false);
-  const [quickDetail, setQuickDetail] = useState<HouseholdDetail | null>(null);
-  const [quickVehicles, setQuickVehicles] =
-    useState<HouseholdVehiclesResponse | null>(null);
-  const [quickFeeNotice, setQuickFeeNotice] =
-    useState<HouseholdFeeNotice | null>(null);
+  const [quickRoomDetail, setQuickRoomDetail] = useState<Room | null>(null);
 
   useEffect(() => {
     let mounted = true;
-    setHouseholdsLoading(true);
-    householdsApi
-      .getHouseholds({ page: 1, limit: 100 })
+    setRoomsLoading(true);
+    roomsApi
+      .getRooms({ page: 1, limit: 100 })
       .then((res) => {
         if (mounted) {
-          setHouseholdOptionsList(res.items);
+          setRoomsList(res.items);
         }
       })
       .catch(() => {
-        // Lỗi đã xử lý qua interceptor
+        // Lỗi đã được xử lý qua axiosClient interceptor
       })
       .finally(() => {
         if (mounted) {
-          setHouseholdsLoading(false);
+          setRoomsLoading(false);
         }
       });
 
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [location.pathname]);
 
   const sidebarItems = useMemo<MenuProps['items']>(() => {
     if (user?.role === 'ADMIN_BQT') {
@@ -177,48 +128,36 @@ export function MainLayout() {
     const matched = Object.entries(PAGE_TITLES).find(([path]) =>
       location.pathname.startsWith(path),
     );
-    return matched ? matched[1] : 'Chung cư BlueMoon';
+    return matched ? matched[1] : 'BlueMoon Residence';
   }, [location.pathname]);
 
   const selectedMenuKey = useMemo(() => {
     const keys = [
       '/dashboard',
-      '/households',
       '/rooms',
-      '/residents',
-      '/vehicles',
-      '/campaigns',
-      '/collections',
+      '/tenants',
+      '/fee-configs',
       '/audit-logs',
     ];
     const matched = keys.find((key) => location.pathname.startsWith(key));
     return matched ? [matched] : [];
   }, [location.pathname]);
 
-  const handleQuickSelect = async (householdId: number | undefined) => {
-    setSelectedQuickId(householdId);
-    if (!householdId) {
+  const handleQuickSelect = async (roomId: number | undefined) => {
+    setSelectedRoomId(roomId);
+    if (!roomId) {
       setDrawerOpen(false);
       return;
     }
 
     setDrawerOpen(true);
     setDrawerLoading(true);
-    setQuickDetail(null);
-    setQuickVehicles(null);
-    setQuickFeeNotice(null);
-
+    setQuickRoomDetail(null);
     try {
-      const [detailRes, vehiclesRes, noticesRes] = await Promise.all([
-        householdsApi.getHouseholdDetail(householdId),
-        vehiclesApi.getHouseholdVehicles(householdId),
-        householdsApi.getFeeNotices({ householdId }),
-      ]);
-      setQuickDetail(detailRes);
-      setQuickVehicles(vehiclesRes);
-      setQuickFeeNotice(noticesRes[0] ?? null);
+      const detail = await roomsApi.getRoomDetail(roomId);
+      setQuickRoomDetail(detail);
     } catch {
-      // Lỗi đã được hiển thị qua axiosClient interceptor
+      // Lỗi đã xử lý qua interceptor
     } finally {
       setDrawerLoading(false);
     }
@@ -226,12 +165,13 @@ export function MainLayout() {
 
   const quickSelectOptions = useMemo(
     () =>
-      householdOptionsList.map((h) => ({
-        value: h.id,
-        label: `${h.apartmentCode} — ${h.ownerName} (Tầng ${h.floor})`,
-        searchText: `${h.apartmentCode} ${h.ownerName} Tầng ${h.floor}`.toLowerCase(),
+      roomsList.map((r) => ({
+        value: r.id,
+        label: `${r.roomCode} — ${r.address} (Tầng ${r.floor})`,
+        searchText:
+          `${r.roomCode} ${r.address} ${r.primaryTenant?.fullName ?? ''} ${r.primaryTenant?.phone ?? ''}`.toLowerCase(),
       })),
-    [householdOptionsList],
+    [roomsList],
   );
 
   const userDropdownItems: MenuProps['items'] = [
@@ -262,123 +202,44 @@ export function MainLayout() {
     },
   ];
 
-  const residentColumns: ColumnsType<ResidentItem> = [
+  const tenantColumns: ColumnsType<RoomActiveTenantItem> = [
     {
-      title: 'Họ và tên',
+      title: 'Khách thuê',
       dataIndex: 'fullName',
       key: 'fullName',
-      render: (name: string) => <Text strong>{name}</Text>,
+      render: (name: string, record) => (
+        <Space size={6}>
+          <Text strong>{name}</Text>
+          {record.isPrimary ? (
+            <Tag color="green">Người thuê chính</Tag>
+          ) : (
+            <Tag color="default">Ở cùng</Tag>
+          )}
+        </Space>
+      ),
     },
     {
-      title: 'Ngày sinh',
-      dataIndex: 'dob',
-      key: 'dob',
-      width: 110,
-      render: (dob: string) => formatDate(dob),
+      title: 'CCCD',
+      dataIndex: 'cccd',
+      key: 'cccd',
+      width: 130,
+      render: (cccd: string) => <Text className="tabular-nums">{cccd}</Text>,
     },
     {
-      title: 'Quan hệ',
-      dataIndex: 'relationship',
-      key: 'relationship',
-      width: 100,
-    },
-    {
-      title: 'Trạng thái',
-      dataIndex: 'status',
-      key: 'status',
+      title: 'SĐT',
+      dataIndex: 'phone',
+      key: 'phone',
       width: 120,
-      render: (status: ResidentStatus) => {
-        const meta = RESIDENT_STATUS_META[status];
-        return <Tag color={meta.color}>{meta.label}</Tag>;
-      },
+      render: (phone: string) => <Text className="tabular-nums">{phone}</Text>,
+    },
+    {
+      title: 'Ngày vào ở',
+      dataIndex: 'startDate',
+      key: 'startDate',
+      width: 110,
+      render: (d: string) => formatDate(d),
     },
   ];
-
-  const vehicleColumns: ColumnsType<VehicleItem> = [
-    {
-      title: 'Biển số',
-      dataIndex: 'licensePlate',
-      key: 'licensePlate',
-      width: 135,
-      render: (plate: string) => (
-        <Tag color="blue" style={{ fontWeight: 600 }}>
-          {plate}
-        </Tag>
-      ),
-    },
-    {
-      title: 'Loại xe',
-      dataIndex: 'vehicleType',
-      key: 'vehicleType',
-      width: 100,
-      render: (type: 'XE_MAY' | 'O_TO') =>
-        type === 'XE_MAY' ? (
-          <Tag color="blue">Xe máy</Tag>
-        ) : (
-          <Tag color="purple">Ô tô</Tag>
-        ),
-    },
-    {
-      title: 'Nhãn hiệu',
-      dataIndex: 'brand',
-      key: 'brand',
-      render: (brand: string | null) => brand || '—',
-    },
-    {
-      title: 'Phí tháng',
-      dataIndex: 'monthlyFee',
-      key: 'monthlyFee',
-      align: 'right',
-      width: 130,
-      render: (fee: number) => (
-        <Text strong style={{ color: '#1e3a8a' }}>
-          {formatCurrency(Number(fee))}
-        </Text>
-      ),
-    },
-  ];
-
-  const unpaidColumns: ColumnsType<FeeNoticeUnpaidItem> = [
-    {
-      title: 'Khoản thu',
-      dataIndex: 'campaignTitle',
-      key: 'campaignTitle',
-      render: (title: string, record) => {
-        const meta = FEE_TYPE_META[record.feeType];
-        return (
-          <Space orientation="vertical" size={2}>
-            <Text strong>{title}</Text>
-            <Tag color={meta.color} style={{ marginInlineEnd: 0 }}>
-              {meta.label}
-            </Tag>
-          </Space>
-        );
-      },
-    },
-    {
-      title: 'Hạn nộp',
-      dataIndex: 'dueDate',
-      key: 'dueDate',
-      width: 105,
-      render: (due: string) => formatDate(due),
-    },
-    {
-      title: 'Còn thiếu',
-      dataIndex: 'remainingAmount',
-      key: 'remainingAmount',
-      align: 'right',
-      width: 130,
-      render: (amount: number) => (
-        <Text strong style={{ color: '#dc2626' }}>
-          {formatCurrency(Number(amount))}
-        </Text>
-      ),
-    },
-  ];
-
-  const totalDebtAmount = Number(
-    quickFeeNotice?.totalRemainingAmount ?? quickDetail?.unpaidAmount ?? 0,
-  );
 
   return (
     <Layout style={{ minHeight: '100vh' }}>
@@ -496,11 +357,11 @@ export function MainLayout() {
             <Select
               showSearch
               allowClear
-              loading={householdsLoading}
-              value={selectedQuickId}
-              placeholder="Tìm nhanh căn hộ (mã căn / chủ hộ)..."
+              loading={roomsLoading}
+              value={selectedRoomId}
+              placeholder="Tìm nhanh phòng (mã phòng / địa chỉ / khách thuê)..."
               suffixIcon={<SearchOutlined />}
-              style={{ width: 300 }}
+              style={{ width: 310 }}
               options={quickSelectOptions}
               filterOption={(input, option) =>
                 (option?.searchText ?? '').includes(input.trim().toLowerCase())
@@ -551,117 +412,80 @@ export function MainLayout() {
         </Content>
       </Layout>
 
-      {/* Drawer Tra cứu nhanh Hộ gia đình từ Header */}
       <Drawer
         title={
-          quickDetail
-            ? `Tra cứu nhanh căn hộ ${quickDetail.apartmentCode}`
-            : 'Tra cứu nhanh hộ gia đình'
+          quickRoomDetail
+            ? `Tra cứu nhanh Phòng ${quickRoomDetail.roomCode}`
+            : 'Tra cứu nhanh Phòng'
         }
-        width={720}
+        width={680}
         open={drawerOpen}
         onClose={() => {
           setDrawerOpen(false);
-          setSelectedQuickId(undefined);
+          setSelectedRoomId(undefined);
         }}
       >
         {drawerLoading ? (
           <div style={{ textAlign: 'center', padding: 48 }}>
             <Spin size="large" />
           </div>
-        ) : quickDetail ? (
+        ) : quickRoomDetail ? (
           <Space orientation="vertical" size={16} style={{ width: '100%' }}>
-            {/* Phần 1: Thông tin căn hộ */}
-            <Title level={5} style={{ margin: '4px 0 0', color: '#0f294a' }}>
-              1. Thông tin căn hộ
-            </Title>
             <Descriptions bordered column={2} size="small">
-              <Descriptions.Item label="Mã căn hộ">
-                <Text strong style={{ color: '#1e3a8a' }}>
-                  {quickDetail.apartmentCode}
+              <Descriptions.Item label="Mã phòng">
+                <Text strong style={{ color: '#1E3A8A' }}>
+                  {quickRoomDetail.roomCode}
                 </Text>
               </Descriptions.Item>
-              <Descriptions.Item label="Vị trí">
-                Tầng {quickDetail.floor}
+              <Descriptions.Item label="Trạng thái">
+                {quickRoomDetail.status === 'CON_TRONG' ? (
+                  <Tag color="green">Còn trống</Tag>
+                ) : (
+                  <Tag color="orange">Đã cho thuê</Tag>
+                )}
               </Descriptions.Item>
-              <Descriptions.Item label="Diện tích">
-                {Number(quickDetail.areaM2)} m²
+              <Descriptions.Item label="Địa chỉ" span={2}>
+                {quickRoomDetail.address}
               </Descriptions.Item>
-              <Descriptions.Item label="Số nhân khẩu">
-                {quickDetail.residents?.length ?? 0} người
+              <Descriptions.Item label="Tầng">
+                Tầng {quickRoomDetail.floor}
               </Descriptions.Item>
-              <Descriptions.Item label="Chủ hộ">
-                <Text strong>{quickDetail.ownerName}</Text>
-              </Descriptions.Item>
-              <Descriptions.Item label="Số điện thoại">
-                {quickDetail.phone}
+              <Descriptions.Item label="Giá thuê cơ bản">
+                <Text strong style={{ color: '#059669' }}>
+                  {formatCurrency(Number(quickRoomDetail.basePrice))}
+                </Text>
               </Descriptions.Item>
             </Descriptions>
 
-            {/* Phần 2: Danh sách nhân khẩu */}
-            <Title level={5} style={{ margin: '4px 0 0', color: '#0f294a' }}>
-              2. Danh sách nhân khẩu ({quickDetail.residents?.length ?? 0})
-            </Title>
-            <Table<ResidentItem>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+              }}
+            >
+              <Title level={5} style={{ margin: 0, color: '#0F172A' }}>
+                Khách đang cư trú ({quickRoomDetail.activeTenants?.length ?? 0})
+              </Title>
+              <Button
+                type="link"
+                onClick={() => {
+                  setDrawerOpen(false);
+                  navigate(`/tenants?roomId=${quickRoomDetail.id}`);
+                }}
+              >
+                Xem hồ sơ khách thuê
+              </Button>
+            </div>
+
+            <Table<RoomActiveTenantItem>
               rowKey="id"
-              columns={residentColumns}
-              dataSource={quickDetail.residents ?? []}
+              columns={tenantColumns}
+              dataSource={quickRoomDetail.activeTenants ?? []}
               pagination={false}
               size="small"
-              locale={{ emptyText: 'Chưa có nhân khẩu đăng ký' }}
+              locale={{ emptyText: 'Phòng hiện chưa có khách thuê' }}
             />
-
-            {/* Phần 3: Danh sách xe đang gửi */}
-            <Title level={5} style={{ margin: '4px 0 0', color: '#0f294a' }}>
-              3. Danh sách xe đang gửi ({quickVehicles?.vehicles.length ?? 0} xe
-              — {formatCurrency(Number(quickVehicles?.totalMonthlyFee ?? 0))}
-              /tháng)
-            </Title>
-            <Table<VehicleItem>
-              rowKey="id"
-              columns={vehicleColumns}
-              dataSource={quickVehicles?.vehicles ?? []}
-              pagination={false}
-              size="small"
-              locale={{ emptyText: 'Hộ gia đình không có phương tiện đang gửi' }}
-            />
-
-            {/* Phần 4: Tổng công nợ chưa đóng hiện tại */}
-            <Title level={5} style={{ margin: '4px 0 0', color: '#0f294a' }}>
-              4. Tổng công nợ chưa đóng hiện tại
-            </Title>
-            {totalDebtAmount > 0 ? (
-              <Alert
-                type="warning"
-                showIcon
-                icon={<ExclamationCircleOutlined />}
-                title={
-                  <span>
-                    Tổng số tiền đang nợ:{' '}
-                    <Text strong style={{ color: '#dc2626', fontSize: 16 }}>
-                      {formatCurrency(totalDebtAmount)}
-                    </Text>
-                  </span>
-                }
-              />
-            ) : (
-              <Alert
-                type="success"
-                showIcon
-                icon={<CheckCircleOutlined />}
-                title="Hộ gia đình đã hoàn thành toàn bộ các khoản phí!"
-              />
-            )}
-
-            {(quickFeeNotice?.unpaidItems.length ?? 0) > 0 && (
-              <Table<FeeNoticeUnpaidItem>
-                rowKey="recordId"
-                columns={unpaidColumns}
-                dataSource={quickFeeNotice?.unpaidItems ?? []}
-                pagination={false}
-                size="small"
-              />
-            )}
           </Space>
         ) : null}
       </Drawer>

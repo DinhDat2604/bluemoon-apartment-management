@@ -20,12 +20,14 @@ import { formatDateTime } from '../utils/format';
 const { Text } = Typography;
 
 const ACTION_META: Record<string, { label: string; color: string }> = {
-  COLLECT_FEE: { label: 'Thu tiền', color: 'green' },
-  UPDATE_BILL: { label: 'Sửa hóa đơn', color: 'orange' },
-  IMPORT_BILLS: { label: 'Import Excel', color: 'blue' },
-  RESIDENT_CHANGE: { label: 'Biến động cư trú', color: 'cyan' },
-  DELETE_CAMPAIGN: { label: 'Xóa đợt thu', color: 'red' },
-  DELETE_HOUSEHOLD: { label: 'Xóa hộ gia đình', color: 'magenta' },
+  CREATE_ROOM: { label: 'Thêm phòng', color: 'blue' },
+  UPDATE_ROOM: { label: 'Cập nhật phòng', color: 'cyan' },
+  DELETE_ROOM: { label: 'Xóa phòng', color: 'red' },
+  CREATE_FEE_CONFIG: { label: 'Thêm đơn giá', color: 'purple' },
+  UPDATE_FEE_CONFIG: { label: 'Sửa đơn giá', color: 'orange' },
+  CREATE_TENANT: { label: 'Thêm khách thuê', color: 'green' },
+  UPDATE_TENANT: { label: 'Cập nhật khách thuê', color: 'geekblue' },
+  DELETE_TENANT: { label: 'Xóa khách thuê', color: 'magenta' },
 };
 
 const ACTION_OPTIONS = Object.entries(ACTION_META).map(([value, meta]) => ({

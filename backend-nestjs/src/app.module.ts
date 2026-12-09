@@ -7,13 +7,10 @@ import { AuditLogsModule } from './modules/audit-logs/audit-logs.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { JwtAuthGuard } from './modules/auth/guards/jwt-auth.guard';
 import { RolesGuard } from './modules/auth/guards/roles.guard';
-import { CampaignsModule } from './modules/campaigns/campaigns.module';
-import { CollectionsModule } from './modules/collections/collections.module';
-import { StatisticsModule } from './modules/statistics/statistics.module';
-import { VehiclesModule } from './modules/vehicles/vehicles.module';
-import { HouseholdsModule } from './modules/households/households.module';
-import { ResidentsModule } from './modules/residents/residents.module';
+import { FeeConfigsModule } from './modules/fee-configs/fee-configs.module';
 import { RoomsModule } from './modules/rooms/rooms.module';
+import { StatisticsModule } from './modules/statistics/statistics.module';
+import { TenantsModule } from './modules/tenants/tenants.module';
 import { PrismaModule } from './prisma/prisma.module';
 
 @Module({
@@ -22,13 +19,10 @@ import { PrismaModule } from './prisma/prisma.module';
     PrismaModule,
     AuditLogsModule,
     AuthModule,
-    HouseholdsModule,
-    ResidentsModule,
-    CampaignsModule,
-    CollectionsModule,
-    StatisticsModule,
-    VehiclesModule,
     RoomsModule,
+    FeeConfigsModule,
+    TenantsModule,
+    StatisticsModule,
   ],
   controllers: [AppController],
   providers: [

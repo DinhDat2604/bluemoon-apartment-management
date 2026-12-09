@@ -2,14 +2,22 @@ import axiosClient from './axiosClient';
 import type {
   CreateRoomPayload,
   QueryRoomParams,
+  QueryVisualMapParams,
   Room,
   RoomListResponse,
   UpdateRoomPayload,
+  VisualMapAddressBlock,
 } from '../types/api';
 
 export const roomsApi = {
   getRooms(params: QueryRoomParams) {
     return axiosClient.get<RoomListResponse>('/rooms', { params });
+  },
+
+  getVisualMap(params?: QueryVisualMapParams) {
+    return axiosClient.get<VisualMapAddressBlock[]>('/rooms/visual-map', {
+      params,
+    });
   },
 
   getRoomDetail(id: number) {

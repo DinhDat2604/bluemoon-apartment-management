@@ -1,8 +1,6 @@
 // This is your Prisma schema file,
 // learn more about it in the docs: https://pris.ly/d/prisma-schema
 
-// Get a free hosted Postgres database in seconds: `npx create-db`
-
 generator client {
   provider            = "prisma-client"
   output              = "../generated/prisma"
@@ -17,33 +15,7 @@ datasource db {
 enum Role {
   ADMIN_BQT
   STAFF_BQT
-}
-
-enum ResidentStatus {
-  THUONG_TRU
-  TAM_TRU
-  TAM_VANG
-  CHUYEN_DI
-}
-
-enum FeeType {
-  PHI_DICH_VU
-  PHI_QUAN_LY
-  QUY_TU_NGUYEN
-  PHI_GUI_XE
-  TIEN_DIEN
-  TIEN_NUOC
-  TIEN_INTERNET
-}
-
-enum VehicleType {
-  XE_MAY
-  O_TO
-}
-
-enum PaymentStatus {
-  CHUA_DONG
-  DA_DONG
+  RESIDENT
 }
 
 enum RoomStatus {
@@ -52,114 +24,63 @@ enum RoomStatus {
 }
 
 model User {
-  id                Int               @id @default(autoincrement())
-  username          String            @unique
-  passwordHash      String
-  fullName          String
-  phone             String
-  role              Role              @default(ADMIN_BQT)
-  createdAt         DateTime          @default(now())
-  createdCampaigns  FeeCampaign[]
-  collectedFees     FeeRecord[]
-  residentHistories ResidentHistory[]
-  auditLogs         AuditLog[]
+  id           Int        @id @default(autoincrement())
+  username     String     @unique
+  passwordHash String
+  fullName     String
+  phone        String
+  role         Role       @default(ADMIN_BQT)
+  createdAt    DateTime   @default(now())
+  auditLogs    AuditLog[]
 
   @@map("users")
 }
 
-model Household {
-  id            Int         @id @default(autoincrement())
-  apartmentCode String      @unique
-  floor         Int
-  areaM2        Decimal     @db.Decimal(10, 2)
-  ownerName     String
-  phone         String
-  createdAt     DateTime    @default(now())
-  residents     Resident[]
-  feeRecords    FeeRecord[]
-  vehicles      Vehicle[]
+model Room {
+  id        Int        @id @default(autoincrement())
+  roomCode  String     @unique @map("room_code")
+  address   String
+  floor     Int
+  basePrice Decimal    @db.Decimal(12, 2) @map("base_price")
+  status    RoomStatus @default(CON_TRONG)
+  createdAt DateTime   @default(now()) @map("created_at")
+  updatedAt DateTime   @updatedAt @map("updated_at")
+  tenants   Tenant[]
 
-  @@map("households")
+  @@map("rooms")
 }
 
-model Resident {
-  id                   Int               @id @default(autoincrement())
-  householdId          Int
-  household            Household         @relation(fields: [householdId], references: [id], onDelete: Restrict)
-  fullName             String
-  dob                  DateTime          @db.Date
-  cccd                 String?           @unique
-  gender               String
-  relationship         String
-  status               ResidentStatus    @default(THUONG_TRU)
-  note                 String?           @db.Text
-  tempResidenceEndDate DateTime?         @db.Date @map("temp_residence_end_date")
-  updatedAt            DateTime          @updatedAt
-  histories            ResidentHistory[]
+model FeeConfig {
+  id             Int      @id @default(autoincrement())
+  code           String   @unique
+  name           String
+  unit           String
+  unitPrice      Decimal  @db.Decimal(12, 2) @map("unit_price")
+  isFixedMonthly Boolean  @default(false) @map("is_fixed_monthly")
+  updatedAt      DateTime @updatedAt @map("updated_at")
 
-  @@map("residents")
+  @@map("fee_configs")
 }
 
-model FeeCampaign {
-  id          Int         @id @default(autoincrement())
-  title       String
-  feeType     FeeType
-  unitPrice   Decimal     @db.Decimal(12, 2)
-  isMandatory Boolean
-  startDate   DateTime
-  dueDate     DateTime
-  createdById Int
-  createdBy   User        @relation(fields: [createdById], references: [id])
-  createdAt   DateTime    @default(now())
-  feeRecords  FeeRecord[]
+model Tenant {
+  id               Int      @id @default(autoincrement())
+  roomId           Int      @map("room_id")
+  room             Room     @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  fullName         String   @map("full_name")
+  cccd             String   @unique
+  phone            String
+  backupPhone      String?  @map("backup_phone")
+  permanentAddress String   @map("permanent_address")
+  startDate        DateTime @db.Date @map("start_date")
+  isPrimary        Boolean  @default(false) @map("is_primary")
+  isActive         Boolean  @default(true) @map("is_active")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
 
-  @@map("fee_campaigns")
-}
-
-model FeeRecord {
-  id          Int           @id @default(autoincrement())
-  householdId Int
-  household   Household     @relation(fields: [householdId], references: [id])
-  campaignId  Int
-  campaign    FeeCampaign   @relation(fields: [campaignId], references: [id], onDelete: Cascade)
-  amountDue   Decimal       @db.Decimal(12, 2)
-  amountPaid  Decimal       @default(0) @db.Decimal(12, 2)
-  status      PaymentStatus @default(CHUA_DONG)
-  paidAt      DateTime?
-  collectorId Int?
-  collector   User?         @relation(fields: [collectorId], references: [id])
-  note        String?       @db.Text
-
-  @@unique([householdId, campaignId])
-  @@map("fee_records")
-}
-
-model Vehicle {
-  id           Int         @id @default(autoincrement())
-  householdId  Int         @map("household_id")
-  household    Household   @relation(fields: [householdId], references: [id], onDelete: Cascade)
-  vehicleType  VehicleType @map("vehicle_type")
-  licensePlate String      @unique @map("license_plate")
-  brand        String?
-  isActive     Boolean     @default(true) @map("is_active")
-  registeredAt DateTime    @default(now()) @map("registered_at")
-
-  @@map("vehicles")
-}
-
-model ResidentHistory {
-  id          Int             @id @default(autoincrement())
-  residentId  Int             @map("resident_id")
-  resident    Resident        @relation(fields: [residentId], references: [id], onDelete: Cascade)
-  householdId Int             @map("household_id")
-  oldStatus   ResidentStatus? @map("old_status")
-  newStatus   ResidentStatus  @map("new_status")
-  note        String?         @db.Text
-  changedById Int             @map("changed_by_id")
-  changedBy   User            @relation(fields: [changedById], references: [id])
-  createdAt   DateTime        @default(now()) @map("created_at")
-
-  @@map("resident_histories")
+  @@index([cccd])
+  @@index([phone])
+  @@index([roomId])
+  @@map("tenants")
 }
 
 model AuditLog {
@@ -173,17 +94,4 @@ model AuditLog {
   createdAt  DateTime @default(now()) @map("created_at")
 
   @@map("audit_logs")
-}
-
-model Room {
-  id        Int        @id @default(autoincrement())
-  roomCode  String     @unique @map("room_code")
-  address   String
-  floor     Int
-  basePrice Decimal    @db.Decimal(12, 2) @map("base_price")
-  status    RoomStatus @default(CON_TRONG)
-  createdAt DateTime   @default(now()) @map("created_at")
-  updatedAt DateTime   @updatedAt @map("updated_at")
-
-  @@map("rooms")
 }

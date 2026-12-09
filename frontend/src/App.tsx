@@ -5,16 +5,13 @@ import { ProtectedRoute } from './components/ProtectedRoute';
 import { AuthProvider } from './context/AuthContext';
 import { MainLayout } from './layouts/MainLayout';
 import { AuditLogsPage } from './pages/AuditLogsPage';
-import { CampaignsPage } from './pages/CampaignsPage';
-import { CollectionsPage } from './pages/CollectionsPage';
 import { DashboardPage } from './pages/DashboardPage';
-import { HouseholdsPage } from './pages/HouseholdsPage';
+import { FeeConfigsPage } from './pages/FeeConfigsPage';
 import { LoginPage } from './pages/LoginPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RegisterPage } from './pages/RegisterPage';
-import { ResidentsPage } from './pages/ResidentsPage';
 import { RoomsPage } from './pages/RoomsPage';
-import { VehiclesPage } from './pages/VehiclesPage';
+import { TenantsPage } from './pages/TenantsPage';
 
 export function App() {
   return (
@@ -83,12 +80,9 @@ export function App() {
             >
               <Route path="/" element={<Navigate to="/dashboard" replace />} />
               <Route path="/dashboard" element={<DashboardPage />} />
-              <Route path="/households" element={<HouseholdsPage />} />
               <Route path="/rooms" element={<RoomsPage />} />
-              <Route path="/residents" element={<ResidentsPage />} />
-              <Route path="/vehicles" element={<VehiclesPage />} />
-              <Route path="/campaigns" element={<CampaignsPage />} />
-              <Route path="/collections" element={<CollectionsPage />} />
+              <Route path="/tenants" element={<TenantsPage />} />
+              <Route path="/fee-configs" element={<FeeConfigsPage />} />
               <Route path="/audit-logs" element={<AuditLogsPage />} />
               <Route path="/profile" element={<ProfilePage />} />
             </Route>
