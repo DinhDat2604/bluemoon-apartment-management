@@ -1,6 +1,7 @@
 import axiosClient from './axiosClient';
 import type {
   CampaignItem,
+  OverviewRecentCampaignItem,
   OverviewStatistics,
   PaginatedData,
   VoluntarySummaryItem,
@@ -30,9 +31,14 @@ export const statisticsApi = {
       this.getVoluntarySummary(),
     ]);
 
+    const recentCampaigns: Array<CampaignItem | OverviewRecentCampaignItem> =
+      overview.recentCampaigns && overview.recentCampaigns.length > 0
+        ? overview.recentCampaigns
+        : campaignsRes.items;
+
     return {
       overview,
-      recentCampaigns: campaignsRes.items,
+      recentCampaigns,
       voluntarySummary,
     };
   },

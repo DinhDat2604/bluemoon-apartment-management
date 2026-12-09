@@ -28,6 +28,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { householdsApi } from '../api/householdsApi';
 import { statisticsApi } from '../api/statisticsApi';
 import { vehiclesApi } from '../api/vehiclesApi';
+import { useAuth } from '../context/AuthContext';
 import type {
   CreateVehiclePayload,
   HouseholdItem,
@@ -59,6 +60,8 @@ interface VehicleFormValues {
 }
 
 export function VehiclesPage() {
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'ADMIN_BQT';
   const [loading, setLoading] = useState(false);
   const [statsLoading, setStatsLoading] = useState(false);
   const [items, setItems] = useState<VehicleItem[]>([]);
@@ -330,18 +333,20 @@ export function VehiclesPage() {
           >
             Sửa
           </Button>
-          <Popconfirm
-            title="Xóa phương tiện này?"
-            description="Thao tác này không thể hoàn tác."
-            okText="Xóa"
-            cancelText="Hủy"
-            okButtonProps={{ danger: true }}
-            onConfirm={() => handleDelete(record.id)}
-          >
-            <Button size="small" danger icon={<DeleteOutlined />}>
-              Xóa
-            </Button>
-          </Popconfirm>
+          {isAdmin && (
+            <Popconfirm
+              title="Xóa phương tiện này?"
+              description="Thao tác này không thể hoàn tác."
+              okText="Xóa"
+              cancelText="Hủy"
+              okButtonProps={{ danger: true }}
+              onConfirm={() => handleDelete(record.id)}
+            >
+              <Button size="small" danger icon={<DeleteOutlined />}>
+                Xóa
+              </Button>
+            </Popconfirm>
+          )}
         </Space>
       ),
     },

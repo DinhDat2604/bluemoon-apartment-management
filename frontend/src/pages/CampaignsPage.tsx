@@ -27,6 +27,7 @@ import type { Dayjs } from 'dayjs';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { campaignsApi } from '../api/campaignsApi';
+import { useAuth } from '../context/AuthContext';
 import type {
   CampaignItem,
   CreateCampaignPayload,
@@ -60,6 +61,8 @@ interface CreateCampaignFormValues {
 
 export function CampaignsPage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'ADMIN_BQT';
   const [loading, setLoading] = useState(false);
   const [items, setItems] = useState<CampaignItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -254,24 +257,26 @@ export function CampaignsPage() {
           >
             Xuất Excel
           </Button>
-          <Popconfirm
-            title="Xóa đợt thu này?"
-            description="Toàn bộ phiếu thu chưa nộp của đợt sẽ bị xóa."
-            okText="Xóa"
-            cancelText="Hủy"
-            okButtonProps={{ danger: true }}
-            disabled={record.paidHouseholds > 0}
-            onConfirm={() => handleDelete(record.id)}
-          >
-            <Button
-              size="small"
-              danger
-              icon={<DeleteOutlined />}
+          {isAdmin && (
+            <Popconfirm
+              title="Xóa đợt thu này?"
+              description="Toàn bộ phiếu thu chưa nộp của đợt sẽ bị xóa."
+              okText="Xóa"
+              cancelText="Hủy"
+              okButtonProps={{ danger: true }}
               disabled={record.paidHouseholds > 0}
+              onConfirm={() => handleDelete(record.id)}
             >
-              Xóa
-            </Button>
-          </Popconfirm>
+              <Button
+                size="small"
+                danger
+                icon={<DeleteOutlined />}
+                disabled={record.paidHouseholds > 0}
+              >
+                Xóa
+              </Button>
+            </Popconfirm>
+          )}
         </Space>
       ),
     },
@@ -312,13 +317,15 @@ export function CampaignsPage() {
             onChange={handleFeeTypeFilterChange}
           />
 
-          <Button
-            type="primary"
-            icon={<PlusOutlined />}
-            onClick={openCreateModal}
-          >
-            Tạo đợt thu mới
-          </Button>
+          {isAdmin && (
+            <Button
+              type="primary"
+              icon={<PlusOutlined />}
+              onClick={openCreateModal}
+            >
+              Tạo đợt thu mới
+            </Button>
+          )}
         </div>
 
         <Table<CampaignItem>

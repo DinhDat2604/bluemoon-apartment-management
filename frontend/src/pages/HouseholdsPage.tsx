@@ -31,6 +31,7 @@ import type { ColumnsType } from 'antd/es/table';
 import { useCallback, useEffect, useState } from 'react';
 import { householdsApi } from '../api/householdsApi';
 import { vehiclesApi } from '../api/vehiclesApi';
+import { useAuth } from '../context/AuthContext';
 import type {
   CreateHouseholdPayload,
   HouseholdDetail,
@@ -66,6 +67,8 @@ const RESIDENT_STATUS_META: Record<
 };
 
 export function HouseholdsPage() {
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'ADMIN_BQT';
   const [loading, setLoading] = useState(false);
   const [items, setItems] = useState<HouseholdItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -286,18 +289,20 @@ export function HouseholdsPage() {
           >
             Sửa
           </Button>
-          <Popconfirm
-            title="Xóa hộ gia đình này?"
-            description="Thao tác này không thể hoàn tác."
-            okText="Xóa"
-            cancelText="Hủy"
-            okButtonProps={{ danger: true }}
-            onConfirm={() => handleDelete(record.id)}
-          >
-            <Button size="small" danger icon={<DeleteOutlined />}>
-              Xóa
-            </Button>
-          </Popconfirm>
+          {isAdmin && (
+            <Popconfirm
+              title="Xóa hộ gia đình này?"
+              description="Thao tác này không thể hoàn tác."
+              okText="Xóa"
+              cancelText="Hủy"
+              okButtonProps={{ danger: true }}
+              onConfirm={() => handleDelete(record.id)}
+            >
+              <Button size="small" danger icon={<DeleteOutlined />}>
+                Xóa
+              </Button>
+            </Popconfirm>
+          )}
         </Space>
       ),
     },

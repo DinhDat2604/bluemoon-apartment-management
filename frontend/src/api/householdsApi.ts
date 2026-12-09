@@ -2,9 +2,11 @@ import axiosClient from './axiosClient';
 import type {
   CreateHouseholdPayload,
   HouseholdDetail,
+  HouseholdFeeNotice,
   HouseholdItem,
   PaginatedData,
   PaymentHistoryItem,
+  QueryFeeNoticesParams,
   QueryHouseholdParams,
   UpdateHouseholdPayload,
 } from '../types/api';
@@ -12,6 +14,12 @@ import type {
 export const householdsApi = {
   getHouseholds(params: QueryHouseholdParams) {
     return axiosClient.get<PaginatedData<HouseholdItem>>('/households', {
+      params,
+    });
+  },
+
+  getFeeNotices(params?: QueryFeeNoticesParams) {
+    return axiosClient.get<HouseholdFeeNotice[]>('/households/fee-notices', {
       params,
     });
   },

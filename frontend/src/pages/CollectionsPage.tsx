@@ -32,6 +32,7 @@ import { useSearchParams } from 'react-router-dom';
 import { campaignsApi } from '../api/campaignsApi';
 import { collectionsApi } from '../api/collectionsApi';
 import { householdsApi } from '../api/householdsApi';
+import { useAuth } from '../context/AuthContext';
 import type {
   CampaignItem,
   FeeRecordItem,
@@ -59,6 +60,8 @@ interface VoluntaryBatchRow {
 
 export function CollectionsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'ADMIN_BQT';
 
   // Danh sách đợt thu
   const [campaigns, setCampaigns] = useState<CampaignItem[]>([]);
@@ -458,7 +461,7 @@ export function CollectionsPage() {
         selectedCampaign?.isMandatory ? (
           <Space size={4}>
             <Text>{formatCurrency(amountDue)}</Text>
-            {record.status !== 'DA_DONG' && (
+            {isAdmin && record.status !== 'DA_DONG' && (
               <Button
                 type="text"
                 size="small"

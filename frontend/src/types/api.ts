@@ -75,6 +75,30 @@ export interface ChangePasswordPayload {
   newPassword: string;
 }
 
+export interface OverviewRecentCampaignItem extends CampaignItem {
+  enteredBillsCount: number;
+  totalRecordsCount: number;
+}
+
+export interface ExpiringTempResidentItem {
+  id: number;
+  householdId: number;
+  fullName: string;
+  dob: string;
+  cccd: string | null;
+  gender: string;
+  relationship: string;
+  status: ResidentStatus;
+  note: string | null;
+  tempResidenceEndDate: string | null;
+  updatedAt: string;
+  household: {
+    id: number;
+    apartmentCode: string;
+    ownerName: string;
+  };
+}
+
 export interface OverviewStatistics {
   thuongTruCount: number;
   tamTruCount: number;
@@ -90,6 +114,11 @@ export interface OverviewStatistics {
   totalActiveVehicles?: number;
   totalParkingCollected?: number;
   totalUtilityCollected?: number;
+  parkingDebt?: number;
+  utilityDebt?: number;
+  overdueDebt?: number;
+  recentCampaigns?: OverviewRecentCampaignItem[];
+  expiringTempResidents?: ExpiringTempResidentItem[];
 }
 
 export interface CampaignItem {
@@ -359,4 +388,70 @@ export interface QueryVehicleParams {
   vehicleType?: VehicleType;
   householdId?: number;
   isActive?: boolean;
+}
+
+export interface FeeNoticeVehicleItem {
+  id: number;
+  vehicleType: VehicleType;
+  licensePlate: string;
+  brand: string | null;
+  monthlyFee: number;
+}
+
+export interface FeeNoticeUnpaidItem {
+  recordId: number;
+  campaignId: number;
+  campaignTitle: string;
+  feeType: FeeType;
+  startDate: string;
+  dueDate: string;
+  amountDue: number;
+  amountPaid: number;
+  remainingAmount: number;
+  note: string | null;
+}
+
+export interface HouseholdFeeNotice {
+  household: {
+    id: number;
+    apartmentCode: string;
+    floor: number;
+    areaM2: number;
+    ownerName: string;
+    phone: string;
+  };
+  vehicles: FeeNoticeVehicleItem[];
+  unpaidItems: FeeNoticeUnpaidItem[];
+  totalRemainingAmount: number;
+}
+
+export interface QueryFeeNoticesParams {
+  householdId?: number;
+  campaignId?: number;
+  month?: number;
+  year?: number;
+}
+
+export interface AuditLogItem {
+  id: number;
+  userId: number;
+  action: string;
+  entityType: string;
+  entityId: number | null;
+  details: string;
+  createdAt: string;
+  user: {
+    id: number;
+    username: string;
+    fullName: string;
+    role: Role;
+  };
+}
+
+export interface QueryAuditLogsParams {
+  page?: number;
+  limit?: number;
+  keyword?: string;
+  action?: string;
+  userId?: number;
 }

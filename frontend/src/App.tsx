@@ -4,6 +4,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { AuthProvider } from './context/AuthContext';
 import { MainLayout } from './layouts/MainLayout';
+import { AuditLogsPage } from './pages/AuditLogsPage';
 import { CampaignsPage } from './pages/CampaignsPage';
 import { CollectionsPage } from './pages/CollectionsPage';
 import { DashboardPage } from './pages/DashboardPage';
@@ -45,6 +46,7 @@ export function App() {
               <Route path="/vehicles" element={<VehiclesPage />} />
               <Route path="/campaigns" element={<CampaignsPage />} />
               <Route path="/collections" element={<CollectionsPage />} />
+              <Route path="/audit-logs" element={<AuditLogsPage />} />
               <Route path="/profile" element={<ProfilePage />} />
             </Route>
 
