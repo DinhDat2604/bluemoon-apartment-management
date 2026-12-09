@@ -282,3 +282,121 @@ export interface QueryAuditLogsParams {
   action?: string;
   userId?: number;
 }
+
+// FT-04 & FT-05: Invoices & Receipts
+export type InvoiceStatus = 'CHUA_THANH_TOAN' | 'DA_THANH_TOAN';
+export type PaymentMethod = 'TIEN_MAT' | 'CHUYEN_KHOAN';
+
+export interface InvoiceFixedFeeItem {
+  code: string;
+  name: string;
+  unit: string;
+  unitPrice: number;
+}
+
+export interface InvoiceRoomInfo {
+  id: number;
+  roomCode: string;
+  address: string;
+  floor: number;
+  basePrice: number;
+  status: RoomStatus;
+}
+
+export interface Invoice {
+  id: number;
+  invoiceCode: string;
+  roomId: number;
+  month: number;
+  year: number;
+  roomPrice: number | string;
+  electricOld: number;
+  electricNew: number;
+  electricUsage: number;
+  electricUnitPrice: number | string;
+  electricTotal: number | string;
+  waterOld: number;
+  waterNew: number;
+  waterUsage: number;
+  waterUnitPrice: number | string;
+  waterTotal: number | string;
+  fixedFeeTotal: number | string;
+  fixedFeeDetails: string | null;
+  totalAmount: number | string;
+  dueDate: string;
+  status: InvoiceStatus;
+  paymentMethod: PaymentMethod | null;
+  paidAt: string | null;
+  createdAt: string;
+  room: InvoiceRoomInfo;
+  primaryTenant: RoomPrimaryTenant | null;
+  fixedFeeItems: InvoiceFixedFeeItem[];
+}
+
+export interface InvoiceListSummary {
+  totalInvoices: number;
+  paidCount: number;
+  unpaidCount: number;
+  totalExpected: number;
+  totalCollected: number;
+  totalDebt: number;
+}
+
+export interface InvoiceListResponse extends PaginatedData<Invoice> {
+  summary: InvoiceListSummary;
+}
+
+export interface QueryInvoicesParams {
+  page?: number;
+  limit?: number;
+  keyword?: string;
+  month?: number;
+  year?: number;
+  status?: InvoiceStatus;
+  roomId?: number;
+}
+
+export interface PrepareInvoiceParams {
+  roomId: number;
+  month: number;
+  year: number;
+}
+
+export interface PrepareInvoiceResponse {
+  room: InvoiceRoomInfo;
+  month: number;
+  year: number;
+  alreadyExists: boolean;
+  existingInvoiceId: number | null;
+  existingInvoiceCode: string | null;
+  previousPeriod: { month: number; year: number } | null;
+  electricOld: number;
+  waterOld: number;
+  electricUnitPrice: number;
+  waterUnitPrice: number;
+  fixedFeeTotal: number;
+  fixedFees: InvoiceFixedFeeItem[];
+}
+
+export interface CreateInvoicePayload {
+  roomId: number;
+  month: number;
+  year: number;
+  electricOld: number;
+  electricNew: number;
+  waterOld: number;
+  waterNew: number;
+  dueDate: string;
+}
+
+export interface UpdateInvoicePayload {
+  electricOld?: number;
+  electricNew?: number;
+  waterOld?: number;
+  waterNew?: number;
+  dueDate?: string;
+}
+
+export interface PayInvoicePayload {
+  paymentMethod: PaymentMethod;
+}

@@ -4,6 +4,7 @@ import {
   DashboardOutlined,
   DollarOutlined,
   DownOutlined,
+  FileTextOutlined,
   HistoryOutlined,
   LockOutlined,
   LogoutOutlined,
@@ -59,6 +60,11 @@ const BASE_SIDEBAR_ITEMS: NonNullable<MenuProps['items']> = [
     icon: <DollarOutlined />,
     label: 'Cấu hình Đơn giá',
   },
+  {
+    key: '/invoices',
+    icon: <FileTextOutlined />,
+    label: 'Hóa đơn & Thu tiền',
+  },
 ];
 
 const PAGE_TITLES: Record<string, string> = {
@@ -66,6 +72,7 @@ const PAGE_TITLES: Record<string, string> = {
   '/rooms': 'Quản lý Phòng',
   '/tenants': 'Hồ sơ Khách thuê',
   '/fee-configs': 'Cấu hình Đơn giá',
+  '/invoices': 'Hóa đơn & Thu tiền',
   '/audit-logs': 'Nhật ký thao tác',
   '/profile': 'Hồ sơ cá nhân & Bảo mật',
 };
@@ -137,6 +144,7 @@ export function MainLayout() {
       '/rooms',
       '/tenants',
       '/fee-configs',
+      '/invoices',
       '/audit-logs',
     ];
     const matched = keys.find((key) => location.pathname.startsWith(key));

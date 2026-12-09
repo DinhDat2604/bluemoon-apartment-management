@@ -132,6 +132,11 @@ export class RoomsService {
           orderBy: [{ isPrimary: 'desc' }, { createdAt: 'asc' }],
           select: ACTIVE_TENANT_SELECT,
         },
+        invoices: {
+          take: 1,
+          orderBy: [{ year: 'desc' }, { month: 'desc' }, { id: 'desc' }],
+          select: { status: true },
+        },
       },
     });
 
@@ -179,7 +184,7 @@ export class RoomsService {
               floor: room.floor,
               basePrice: Number(room.basePrice),
               status: room.status,
-              latestBillStatus: null,
+              latestBillStatus: room.invoices[0]?.status ?? null,
               activeTenantsCount: room.tenants.length,
               primaryTenant: primary
                 ? {
@@ -217,6 +222,11 @@ export class RoomsService {
           where: { isActive: true },
           orderBy: [{ isPrimary: 'desc' }, { createdAt: 'asc' }],
           select: ACTIVE_TENANT_SELECT,
+        },
+        invoices: {
+          take: 1,
+          orderBy: [{ year: 'desc' }, { month: 'desc' }, { id: 'desc' }],
+          select: { status: true },
         },
       },
     });

@@ -68,8 +68,25 @@ body {
 }
 
 @media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
   body * {
     visibility: hidden !important;
+  }
+
+  .ant-modal-mask,
+  .ant-modal-header,
+  .ant-modal-footer,
+  .ant-modal-close {
+    display: none !important;
+  }
+
+  .ant-modal-wrap {
+    position: static !important;
+    overflow: visible !important;
   }
 
   #receipt-print-area,
@@ -82,8 +99,10 @@ body {
     left: 0 !important;
     top: 0 !important;
     width: 100% !important;
-    padding: 24px !important;
+    max-width: 100% !important;
+    padding: 16px 24px !important;
     border: none !important;
+    box-shadow: none !important;
     background: #ffffff !important;
   }
 }

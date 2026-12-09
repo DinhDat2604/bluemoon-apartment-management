@@ -8,6 +8,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { JwtAuthGuard } from './modules/auth/guards/jwt-auth.guard';
 import { RolesGuard } from './modules/auth/guards/roles.guard';
 import { FeeConfigsModule } from './modules/fee-configs/fee-configs.module';
+import { InvoicesModule } from './modules/invoices/invoices.module';
 import { RoomsModule } from './modules/rooms/rooms.module';
 import { StatisticsModule } from './modules/statistics/statistics.module';
 import { TenantsModule } from './modules/tenants/tenants.module';
@@ -22,6 +23,7 @@ import { PrismaModule } from './prisma/prisma.module';
     RoomsModule,
     FeeConfigsModule,
     TenantsModule,
+    InvoicesModule,
     StatisticsModule,
   ],
   controllers: [AppController],

@@ -7,6 +7,7 @@ import { MainLayout } from './layouts/MainLayout';
 import { AuditLogsPage } from './pages/AuditLogsPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { FeeConfigsPage } from './pages/FeeConfigsPage';
+import { InvoicesPage } from './pages/InvoicesPage';
 import { LoginPage } from './pages/LoginPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RegisterPage } from './pages/RegisterPage';
@@ -83,6 +84,7 @@ export function App() {
               <Route path="/rooms" element={<RoomsPage />} />
               <Route path="/tenants" element={<TenantsPage />} />
               <Route path="/fee-configs" element={<FeeConfigsPage />} />
+              <Route path="/invoices" element={<InvoicesPage />} />
               <Route path="/audit-logs" element={<AuditLogsPage />} />
               <Route path="/profile" element={<ProfilePage />} />
             </Route>

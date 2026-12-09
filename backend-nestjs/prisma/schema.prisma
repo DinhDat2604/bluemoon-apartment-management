@@ -23,6 +23,16 @@ enum RoomStatus {
   DA_CHO_THUE
 }
 
+enum InvoiceStatus {
+  CHUA_THANH_TOAN
+  DA_THANH_TOAN
+}
+
+enum PaymentMethod {
+  TIEN_MAT
+  CHUYEN_KHOAN
+}
+
 model User {
   id           Int        @id @default(autoincrement())
   username     String     @unique
@@ -46,6 +56,7 @@ model Room {
   createdAt DateTime   @default(now()) @map("created_at")
   updatedAt DateTime   @updatedAt @map("updated_at")
   tenants   Tenant[]
+  invoices  Invoice[]
 
   @@map("rooms")
 }
@@ -94,4 +105,36 @@ model AuditLog {
   createdAt  DateTime @default(now()) @map("created_at")
 
   @@map("audit_logs")
+}
+
+model Invoice {
+  id                Int            @id @default(autoincrement())
+  invoiceCode       String         @unique @map("invoice_code")
+  roomId            Int            @map("room_id")
+  room              Room           @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  month             Int
+  year              Int
+  roomPrice         Decimal        @db.Decimal(12, 2) @map("room_price")
+  electricOld       Int            @map("electric_old")
+  electricNew       Int            @map("electric_new")
+  electricUsage     Int            @map("electric_usage")
+  electricUnitPrice Decimal        @db.Decimal(12, 2) @map("electric_unit_price")
+  electricTotal     Decimal        @db.Decimal(12, 2) @map("electric_total")
+  waterOld          Int            @map("water_old")
+  waterNew          Int            @map("water_new")
+  waterUsage        Int            @map("water_usage")
+  waterUnitPrice    Decimal        @db.Decimal(12, 2) @map("water_unit_price")
+  waterTotal        Decimal        @db.Decimal(12, 2) @map("water_total")
+  fixedFeeTotal     Decimal        @default(0) @db.Decimal(12, 2) @map("fixed_fee_total")
+  fixedFeeDetails   String?        @db.Text @map("fixed_fee_details")
+  totalAmount       Decimal        @db.Decimal(12, 2) @map("total_amount")
+  dueDate           DateTime       @db.Date @map("due_date")
+  status            InvoiceStatus  @default(CHUA_THANH_TOAN)
+  paymentMethod     PaymentMethod? @map("payment_method")
+  paidAt            DateTime?      @map("paid_at")
+  createdAt         DateTime       @default(now()) @map("created_at")
+
+  @@unique([roomId, month, year])
+  @@index([roomId, year, month])
+  @@map("invoices")
 }

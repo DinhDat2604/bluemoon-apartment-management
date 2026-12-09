@@ -2,6 +2,8 @@ import 'dotenv/config';
 import { PrismaMariaDb } from '@prisma/adapter-mariadb';
 import * as bcrypt from 'bcrypt';
 import {
+  InvoiceStatus,
+  PaymentMethod,
   PrismaClient,
   Role,
   RoomStatus,
@@ -375,14 +377,186 @@ async function main() {
   }
 
   // 5. Đồng bộ lại trạng thái phòng dựa trên số lượng khách thuê đang ở
+  const rentedRooms: Array<{ id: number; roomCode: string; basePrice: number }> = [];
   for (const room of rooms) {
     const activeCount = await prisma.tenant.count({
       where: { roomId: room.id, isActive: true },
     });
-    await prisma.room.update({
+    const updatedRoom = await prisma.room.update({
       where: { id: room.id },
       data: {
         status: activeCount > 0 ? RoomStatus.DA_CHO_THUE : RoomStatus.CON_TRONG,
+      },
+      select: { id: true, roomCode: true, basePrice: true, status: true },
+    });
+    if (updatedRoom.status === RoomStatus.DA_CHO_THUE) {
+      rentedRooms.push({
+        id: updatedRoom.id,
+        roomCode: updatedRoom.roomCode,
+        basePrice: Number(updatedRoom.basePrice),
+      });
+    }
+  }
+
+  // 6. Tạo hóa đơn mẫu cho 2 tháng gần nhất đối với các phòng đang cho thuê (FT-04 & FT-05)
+  const now = new Date();
+  const currMonth = now.getMonth() + 1;
+  const currYear = now.getFullYear();
+  const prevMonth = currMonth === 1 ? 12 : currMonth - 1;
+  const prevYear = currMonth === 1 ? currYear - 1 : currYear;
+
+  const electricUnitPrice = 3800;
+  const waterUnitPrice = 20000;
+  const fixedItemsSnapshot = [
+    { code: 'DICH_VU', name: 'Phí dịch vụ vệ sinh', unit: 'phòng/tháng', unitPrice: 100000 },
+    { code: 'INTERNET', name: 'Internet', unit: 'phòng/tháng', unitPrice: 150000 },
+    { code: 'GUI_XE', name: 'Gửi xe', unit: 'xe/tháng', unitPrice: 70000 },
+  ];
+  const fixedFeeTotal = fixedItemsSnapshot.reduce((sum, item) => sum + item.unitPrice, 0);
+  const fixedFeeDetails = JSON.stringify(fixedItemsSnapshot);
+
+  for (let idx = 0; idx < rentedRooms.length; idx++) {
+    const room = rentedRooms[idx];
+
+    // Tháng trước (DA_THANH_TOAN, xen kẽ TIEN_MAT và CHUYEN_KHOAN)
+    const prevElectricOld = 100 + idx * 35;
+    const prevElectricNew = prevElectricOld + 85 + idx * 12;
+    const prevElectricUsage = prevElectricNew - prevElectricOld;
+    const prevElectricTotal = prevElectricUsage * electricUnitPrice;
+
+    const prevWaterOld = 20 + idx * 6;
+    const prevWaterNew = prevWaterOld + 8 + idx;
+    const prevWaterUsage = prevWaterNew - prevWaterOld;
+    const prevWaterTotal = prevWaterUsage * waterUnitPrice;
+
+    const prevTotalAmount =
+      room.basePrice + prevElectricTotal + prevWaterTotal + fixedFeeTotal;
+    const prevInvoiceCode = `HD-${prevYear}${String(prevMonth).padStart(2, '0')}-${room.roomCode}`;
+
+    await prisma.invoice.upsert({
+      where: {
+        roomId_month_year: {
+          roomId: room.id,
+          month: prevMonth,
+          year: prevYear,
+        },
+      },
+      update: {
+        invoiceCode: prevInvoiceCode,
+        roomPrice: room.basePrice,
+        electricOld: prevElectricOld,
+        electricNew: prevElectricNew,
+        electricUsage: prevElectricUsage,
+        electricUnitPrice,
+        electricTotal: prevElectricTotal,
+        waterOld: prevWaterOld,
+        waterNew: prevWaterNew,
+        waterUsage: prevWaterUsage,
+        waterUnitPrice,
+        waterTotal: prevWaterTotal,
+        fixedFeeTotal,
+        fixedFeeDetails,
+        totalAmount: prevTotalAmount,
+        dueDate: new Date(Date.UTC(prevYear, prevMonth - 1, 15)),
+        status: InvoiceStatus.DA_THANH_TOAN,
+        paymentMethod:
+          idx % 2 === 0 ? PaymentMethod.CHUYEN_KHOAN : PaymentMethod.TIEN_MAT,
+        paidAt: new Date(Date.UTC(prevYear, prevMonth - 1, 12, 10, 0, 0)),
+      },
+      create: {
+        invoiceCode: prevInvoiceCode,
+        roomId: room.id,
+        month: prevMonth,
+        year: prevYear,
+        roomPrice: room.basePrice,
+        electricOld: prevElectricOld,
+        electricNew: prevElectricNew,
+        electricUsage: prevElectricUsage,
+        electricUnitPrice,
+        electricTotal: prevElectricTotal,
+        waterOld: prevWaterOld,
+        waterNew: prevWaterNew,
+        waterUsage: prevWaterUsage,
+        waterUnitPrice,
+        waterTotal: prevWaterTotal,
+        fixedFeeTotal,
+        fixedFeeDetails,
+        totalAmount: prevTotalAmount,
+        dueDate: new Date(Date.UTC(prevYear, prevMonth - 1, 15)),
+        status: InvoiceStatus.DA_THANH_TOAN,
+        paymentMethod:
+          idx % 2 === 0 ? PaymentMethod.CHUYEN_KHOAN : PaymentMethod.TIEN_MAT,
+        paidAt: new Date(Date.UTC(prevYear, prevMonth - 1, 12, 10, 0, 0)),
+      },
+    });
+
+    // Tháng hiện tại (CHUA_THANH_TOAN, nối tiếp chỉ số mới tháng trước)
+    const currElectricOld = prevElectricNew;
+    const currElectricNew = currElectricOld + 92 + idx * 10;
+    const currElectricUsage = currElectricNew - currElectricOld;
+    const currElectricTotal = currElectricUsage * electricUnitPrice;
+
+    const currWaterOld = prevWaterNew;
+    const currWaterNew = currWaterOld + 9 + idx;
+    const currWaterUsage = currWaterNew - currWaterOld;
+    const currWaterTotal = currWaterUsage * waterUnitPrice;
+
+    const currTotalAmount =
+      room.basePrice + currElectricTotal + currWaterTotal + fixedFeeTotal;
+    const currInvoiceCode = `HD-${currYear}${String(currMonth).padStart(2, '0')}-${room.roomCode}`;
+
+    await prisma.invoice.upsert({
+      where: {
+        roomId_month_year: {
+          roomId: room.id,
+          month: currMonth,
+          year: currYear,
+        },
+      },
+      update: {
+        invoiceCode: currInvoiceCode,
+        roomPrice: room.basePrice,
+        electricOld: currElectricOld,
+        electricNew: currElectricNew,
+        electricUsage: currElectricUsage,
+        electricUnitPrice,
+        electricTotal: currElectricTotal,
+        waterOld: currWaterOld,
+        waterNew: currWaterNew,
+        waterUsage: currWaterUsage,
+        waterUnitPrice,
+        waterTotal: currWaterTotal,
+        fixedFeeTotal,
+        fixedFeeDetails,
+        totalAmount: currTotalAmount,
+        dueDate: new Date(Date.UTC(currYear, currMonth - 1, 20)),
+        status: InvoiceStatus.CHUA_THANH_TOAN,
+        paymentMethod: null,
+        paidAt: null,
+      },
+      create: {
+        invoiceCode: currInvoiceCode,
+        roomId: room.id,
+        month: currMonth,
+        year: currYear,
+        roomPrice: room.basePrice,
+        electricOld: currElectricOld,
+        electricNew: currElectricNew,
+        electricUsage: currElectricUsage,
+        electricUnitPrice,
+        electricTotal: currElectricTotal,
+        waterOld: currWaterOld,
+        waterNew: currWaterNew,
+        waterUsage: currWaterUsage,
+        waterUnitPrice,
+        waterTotal: currWaterTotal,
+        fixedFeeTotal,
+        fixedFeeDetails,
+        totalAmount: currTotalAmount,
+        dueDate: new Date(Date.UTC(currYear, currMonth - 1, 20)),
+        status: InvoiceStatus.CHUA_THANH_TOAN,
+        paymentMethod: null,
+        paidAt: null,
       },
     });
   }

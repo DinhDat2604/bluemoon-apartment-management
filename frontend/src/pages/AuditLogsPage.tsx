@@ -28,6 +28,10 @@ const ACTION_META: Record<string, { label: string; color: string }> = {
   CREATE_TENANT: { label: 'Thêm khách thuê', color: 'green' },
   UPDATE_TENANT: { label: 'Cập nhật khách thuê', color: 'geekblue' },
   DELETE_TENANT: { label: 'Xóa khách thuê', color: 'magenta' },
+  CREATE_INVOICE: { label: 'Lập hóa đơn', color: 'blue' },
+  UPDATE_INVOICE: { label: 'Sửa hóa đơn', color: 'orange' },
+  PAY_INVOICE: { label: 'Thu tiền hóa đơn', color: 'green' },
+  DELETE_INVOICE: { label: 'Xóa hóa đơn', color: 'red' },
 };
 
 const ACTION_OPTIONS = Object.entries(ACTION_META).map(([value, meta]) => ({
