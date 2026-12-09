@@ -529,3 +529,129 @@ export interface QueryTenantPortalInvoicesParams {
   year?: number;
   status?: InvoiceStatus;
 }
+
+// FT-08: Reports & Overdue Debt
+export interface ReportPeriodParams {
+  month?: number;
+  year?: number;
+}
+
+export interface ReportOverviewResponse {
+  month: number;
+  year: number;
+  expectedRevenue: number;
+  actualRevenue: number;
+  debtAmount: number;
+  totalInvoices: number;
+  paidCount: number;
+  unpaidCount: number;
+}
+
+export interface MonthlyChartPoint {
+  month: number;
+  label: string;
+  expectedRevenue: number;
+  actualRevenue: number;
+  debtAmount: number;
+}
+
+export interface OverdueTenantContact {
+  id: number;
+  fullName: string;
+  cccd: string;
+  phone: string;
+  backupPhone: string | null;
+  isPrimary: boolean;
+  startDate: string;
+}
+
+export interface OverdueInvoiceItem {
+  id: number;
+  invoiceCode: string;
+  roomId: number;
+  month: number;
+  year: number;
+  roomPrice: number | string;
+  electricOld: number;
+  electricNew: number;
+  electricUsage: number;
+  electricUnitPrice: number | string;
+  electricTotal: number | string;
+  waterOld: number;
+  waterNew: number;
+  waterUsage: number;
+  waterUnitPrice: number | string;
+  waterTotal: number | string;
+  fixedFeeTotal: number | string;
+  totalAmount: number | string;
+  dueDate: string;
+  status: InvoiceStatus;
+  createdAt: string;
+  overdueDays: number;
+  isOverdue: boolean;
+  room: {
+    id: number;
+    roomCode: string;
+    address: string;
+    floor: number;
+    basePrice: number | string;
+    status: RoomStatus;
+  };
+  tenants: OverdueTenantContact[];
+  primaryTenant: OverdueTenantContact | null;
+}
+
+export interface OverdueListResponse {
+  totalUnpaid: number;
+  overdueCount: number;
+  totalDebtAmount: number;
+  items: OverdueInvoiceItem[];
+}
+
+export interface ReportRoomBreakdownItem {
+  invoiceId: number;
+  invoiceCode: string;
+  roomId: number;
+  roomCode: string;
+  address: string;
+  floor: number;
+  primaryTenantName: string | null;
+  roomPrice: number | string;
+  electricTotal: number | string;
+  waterTotal: number | string;
+  fixedFeeTotal: number | string;
+  totalAmount: number | string;
+  paidAmount: number | string;
+  debtAmount: number | string;
+  status: InvoiceStatus;
+}
+
+export interface ReportTenantBreakdownItem {
+  invoiceId: number;
+  invoiceCode: string;
+  roomId: number;
+  tenantId: number;
+  fullName: string;
+  cccd: string;
+  phone: string;
+  roomCode: string;
+  occupantsCount: number;
+  totalAmount: number | string;
+  paidAmount: number | string;
+  debtAmount: number | string;
+  status: InvoiceStatus;
+}
+
+export interface ReportBreakdownResponse {
+  month: number;
+  year: number;
+  summary: {
+    roomCount: number;
+    tenantCount: number;
+    expectedRevenue: number;
+    actualRevenue: number;
+    debtAmount: number;
+  };
+  byRoom: ReportRoomBreakdownItem[];
+  byTenant: ReportTenantBreakdownItem[];
+}

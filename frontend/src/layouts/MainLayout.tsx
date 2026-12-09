@@ -1,6 +1,7 @@
 import {
   ApartmentOutlined,
   BankOutlined,
+  BarChartOutlined,
   DashboardOutlined,
   DollarOutlined,
   DownOutlined,
@@ -67,6 +68,11 @@ const BASE_SIDEBAR_ITEMS: NonNullable<MenuProps['items']> = [
     icon: <FileTextOutlined />,
     label: 'Hóa đơn & Thu tiền',
   },
+  {
+    key: '/reports',
+    icon: <BarChartOutlined />,
+    label: 'Báo cáo Doanh thu',
+  },
 ];
 
 const PAGE_TITLES: Record<string, string> = {
@@ -75,6 +81,7 @@ const PAGE_TITLES: Record<string, string> = {
   '/tenants': 'Hồ sơ Khách thuê',
   '/fee-configs': 'Cấu hình Đơn giá',
   '/invoices': 'Hóa đơn & Thu tiền',
+  '/reports': 'Báo cáo Doanh thu & Nợ đọng',
   '/users': 'Quản lý Tài khoản',
   '/audit-logs': 'Nhật ký thao tác',
   '/profile': 'Hồ sơ cá nhân & Bảo mật',
@@ -154,6 +161,7 @@ export function MainLayout() {
       '/tenants',
       '/fee-configs',
       '/invoices',
+      '/reports',
       '/users',
       '/audit-logs',
     ];

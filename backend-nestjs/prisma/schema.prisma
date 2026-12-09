@@ -61,6 +61,8 @@ model Room {
   tenants   Tenant[]
   invoices  Invoice[]
 
+  @@index([status])
+  @@index([address, floor])
   @@map("rooms")
 }
 
@@ -95,6 +97,7 @@ model Tenant {
   @@index([cccd])
   @@index([phone])
   @@index([roomId])
+  @@index([roomId, isActive])
   @@map("tenants")
 }
 
@@ -140,5 +143,7 @@ model Invoice {
 
   @@unique([roomId, month, year])
   @@index([roomId, year, month])
+  @@index([status, dueDate])
+  @@index([year, month])
   @@map("invoices")
 }

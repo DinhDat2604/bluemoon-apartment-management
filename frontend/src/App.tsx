@@ -11,6 +11,7 @@ import { InvoicesPage } from './pages/InvoicesPage';
 import { LoginPage } from './pages/LoginPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RegisterPage } from './pages/RegisterPage';
+import { ReportsPage } from './pages/ReportsPage';
 import { RoomsPage } from './pages/RoomsPage';
 import { TenantPortalPage } from './pages/TenantPortalPage';
 import { TenantsPage } from './pages/TenantsPage';
@@ -117,6 +118,7 @@ export function App() {
               <Route path="/tenants" element={<TenantsPage />} />
               <Route path="/fee-configs" element={<FeeConfigsPage />} />
               <Route path="/invoices" element={<InvoicesPage />} />
+              <Route path="/reports" element={<ReportsPage />} />
               <Route
                 path="/users"
                 element={

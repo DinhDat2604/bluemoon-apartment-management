@@ -43,6 +43,7 @@ import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';
 import html2canvas from 'html2canvas';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { invoicesApi } from '../api/invoicesApi';
 import { roomsApi } from '../api/roomsApi';
 import { useAuth } from '../context/AuthContext';
@@ -85,6 +86,7 @@ const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
 };
 
 export function InvoicesPage() {
+  const [searchParams] = useSearchParams();
   const { user } = useAuth();
   const isAdmin = user?.role === 'ADMIN_BQT';
 
@@ -98,13 +100,20 @@ export function InvoicesPage() {
   // Bộ lọc
   const [periodFilter, setPeriodFilter] = useState<Dayjs | null>(null);
   const [statusFilter, setStatusFilter] = useState<InvoiceStatus | undefined>(
-    undefined,
+    () => {
+      const s = searchParams.get('status');
+      return s === 'CHUA_THANH_TOAN' || s === 'DA_THANH_TOAN' ? s : undefined;
+    },
   );
   const [roomIdFilter, setRoomIdFilter] = useState<number | undefined>(
     undefined,
   );
-  const [searchInput, setSearchInput] = useState('');
-  const [keyword, setKeyword] = useState('');
+  const [searchInput, setSearchInput] = useState(
+    () => searchParams.get('keyword') ?? '',
+  );
+  const [keyword, setKeyword] = useState(
+    () => searchParams.get('keyword') ?? '',
+  );
   const debounceRef = useRef<number | null>(null);
 
   // Danh sách phòng
