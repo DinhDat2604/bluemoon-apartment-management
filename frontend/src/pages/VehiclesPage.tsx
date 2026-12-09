@@ -362,14 +362,7 @@ export function VehiclesPage() {
       {/* Hàng 3 thẻ thống kê tổng quan */}
       <Row gutter={[16, 16]}>
         <Col xs={24} md={8}>
-          <Card
-            loading={statsLoading}
-            style={{
-              borderRadius: 12,
-              boxShadow: '0 2px 10px rgba(15, 41, 74, 0.05)',
-              height: '100%',
-            }}
-          >
+          <Card loading={statsLoading} style={{ height: '100%' }}>
             <Statistic
               title="Tổng số xe máy đang gửi"
               value={motorbikeCount}
@@ -389,14 +382,7 @@ export function VehiclesPage() {
         </Col>
 
         <Col xs={24} md={8}>
-          <Card
-            loading={statsLoading}
-            style={{
-              borderRadius: 12,
-              boxShadow: '0 2px 10px rgba(15, 41, 74, 0.05)',
-              height: '100%',
-            }}
-          >
+          <Card loading={statsLoading} style={{ height: '100%' }}>
             <Statistic
               title="Tổng số ô tô đang gửi"
               value={carCount}
@@ -416,14 +402,7 @@ export function VehiclesPage() {
         </Col>
 
         <Col xs={24} md={8}>
-          <Card
-            loading={statsLoading}
-            style={{
-              borderRadius: 12,
-              boxShadow: '0 2px 10px rgba(15, 41, 74, 0.05)',
-              height: '100%',
-            }}
-          >
+          <Card loading={statsLoading} style={{ height: '100%' }}>
             <Statistic
               title="Dự thu phí gửi xe hàng tháng"
               value={formatCurrency(expectedMonthlyRevenue)}
@@ -444,12 +423,7 @@ export function VehiclesPage() {
       </Row>
 
       {/* Bảng & Bộ lọc */}
-      <Card
-        style={{
-          borderRadius: 12,
-          boxShadow: '0 2px 10px rgba(15, 41, 74, 0.05)',
-        }}
-      >
+      <Card>
         <div
           style={{
             display: 'flex',

@@ -292,12 +292,7 @@ export function CampaignsPage() {
 
   return (
     <Space orientation="vertical" size={16} style={{ width: '100%' }}>
-      <Card
-        style={{
-          borderRadius: 12,
-          boxShadow: '0 2px 10px rgba(15, 41, 74, 0.05)',
-        }}
-      >
+      <Card>
         <div
           style={{
             display: 'flex',

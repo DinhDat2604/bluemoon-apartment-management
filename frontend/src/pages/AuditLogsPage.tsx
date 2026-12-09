@@ -156,14 +156,10 @@ export function AuditLogsPage() {
     <Card
       title={
         <Space>
-          <HistoryOutlined style={{ color: '#1e3a8a' }} />
+          <HistoryOutlined style={{ color: '#1E3A8A' }} />
           <span>Nhật ký thao tác hệ thống (Audit Log)</span>
         </Space>
       }
-      style={{
-        borderRadius: 12,
-        boxShadow: '0 2px 10px rgba(15, 41, 74, 0.05)',
-      }}
     >
       <div
         style={{

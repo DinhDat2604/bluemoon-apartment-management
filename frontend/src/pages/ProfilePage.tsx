@@ -84,13 +84,7 @@ export function ProfilePage() {
   return (
     <Row gutter={[24, 24]}>
       <Col xs={24} lg={12}>
-        <Card
-          title="Thông tin cá nhân"
-          style={{
-            borderRadius: 12,
-            boxShadow: '0 2px 10px rgba(15, 41, 74, 0.05)',
-          }}
-        >
+        <Card title="Thông tin cá nhân">
           <Form<ProfileFormValues>
             form={profileForm}
             layout="vertical"
@@ -151,13 +145,7 @@ export function ProfilePage() {
       </Col>
 
       <Col xs={24} lg={12}>
-        <Card
-          title="Đổi mật khẩu"
-          style={{
-            borderRadius: 12,
-            boxShadow: '0 2px 10px rgba(15, 41, 74, 0.05)',
-          }}
-        >
+        <Card title="Đổi mật khẩu">
           <Form<PasswordFormValues>
             form={passwordForm}
             layout="vertical"

@@ -246,11 +246,23 @@ export function DashboardPage() {
     },
   ];
 
-  const cardStyle = {
-    borderRadius: 12,
-    boxShadow: '0 2px 10px rgba(15, 41, 74, 0.05)',
+  const kpiCardStyle = {
+    borderRadius: 14,
     height: '100%',
   };
+
+  const iconBoxStyle = (bg: string, color: string) => ({
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: bg,
+    color,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    fontSize: 20,
+    flexShrink: 0,
+  });
 
   const expiringResidents = overview?.expiringTempResidents ?? [];
 
@@ -259,19 +271,28 @@ export function DashboardPage() {
       {/* Hàng 1 (Quy mô): 4 thẻ KPI */}
       <Row gutter={[16, 16]}>
         <Col xs={24} sm={12} lg={6}>
-          <Card loading={loading} style={cardStyle}>
-            <Statistic
-              title="Tổng số căn hộ"
-              value={Number(overview?.totalHouseholds ?? 0)}
-              suffix="hộ"
-              prefix={
-                <HomeOutlined style={{ color: '#1e3a8a', marginRight: 6 }} />
-              }
-              styles={{ content: { color: '#0f294a', fontWeight: 700 } }}
-            />
+          <Card loading={loading} className="kpi-card" style={kpiCardStyle}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'flex-start',
+                gap: 12,
+              }}
+            >
+              <Statistic
+                title="Tổng số căn hộ"
+                value={Number(overview?.totalHouseholds ?? 0)}
+                suffix="hộ"
+                styles={{ content: { color: '#0F172A', fontWeight: 700 } }}
+              />
+              <div style={iconBoxStyle('#EFF6FF', '#1E3A8A')}>
+                <HomeOutlined />
+              </div>
+            </div>
             <Text
               type="secondary"
-              style={{ fontSize: 13, marginTop: 8, display: 'block' }}
+              style={{ fontSize: 13, marginTop: 10, display: 'block' }}
             >
               Chung cư BlueMoon
             </Text>
@@ -279,19 +300,28 @@ export function DashboardPage() {
         </Col>
 
         <Col xs={24} sm={12} lg={6}>
-          <Card loading={loading} style={cardStyle}>
-            <Statistic
-              title="Tổng số nhân khẩu"
-              value={Number(overview?.totalResidents ?? 0)}
-              suffix="người"
-              prefix={
-                <TeamOutlined style={{ color: '#0284c7', marginRight: 6 }} />
-              }
-              styles={{ content: { color: '#0f294a', fontWeight: 700 } }}
-            />
+          <Card loading={loading} className="kpi-card" style={kpiCardStyle}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'flex-start',
+                gap: 12,
+              }}
+            >
+              <Statistic
+                title="Tổng số nhân khẩu"
+                value={Number(overview?.totalResidents ?? 0)}
+                suffix="người"
+                styles={{ content: { color: '#0F172A', fontWeight: 700 } }}
+              />
+              <div style={iconBoxStyle('#EFF6FF', '#2563EB')}>
+                <TeamOutlined />
+              </div>
+            </div>
             <Text
               type="secondary"
-              style={{ fontSize: 12, marginTop: 8, display: 'block' }}
+              style={{ fontSize: 12, marginTop: 10, display: 'block' }}
             >
               Thường trú: {overview?.thuongTruCount ?? 0} | Tạm trú:{' '}
               {overview?.tamTruCount ?? 0} | Tạm vắng:{' '}
@@ -301,19 +331,28 @@ export function DashboardPage() {
         </Col>
 
         <Col xs={24} sm={12} lg={6}>
-          <Card loading={loading} style={cardStyle}>
-            <Statistic
-              title="Phương tiện đang gửi"
-              value={Number(overview?.totalActiveVehicles ?? 0)}
-              suffix="xe"
-              prefix={
-                <CarOutlined style={{ color: '#0284c7', marginRight: 6 }} />
-              }
-              styles={{ content: { color: '#0f294a', fontWeight: 700 } }}
-            />
+          <Card loading={loading} className="kpi-card" style={kpiCardStyle}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'flex-start',
+                gap: 12,
+              }}
+            >
+              <Statistic
+                title="Phương tiện đang gửi"
+                value={Number(overview?.totalActiveVehicles ?? 0)}
+                suffix="xe"
+                styles={{ content: { color: '#0F172A', fontWeight: 700 } }}
+              />
+              <div style={iconBoxStyle('#EFF6FF', '#2563EB')}>
+                <CarOutlined />
+              </div>
+            </div>
             <Text
               type="secondary"
-              style={{ fontSize: 13, marginTop: 8, display: 'block' }}
+              style={{ fontSize: 13, marginTop: 10, display: 'block' }}
             >
               {overview?.motorbikeCount ?? 0} xe máy ·{' '}
               {overview?.carCount ?? 0} ô tô
@@ -322,20 +361,29 @@ export function DashboardPage() {
         </Col>
 
         <Col xs={24} sm={12} lg={6}>
-          <Card loading={loading} style={cardStyle}>
-            <Statistic
-              title="Quỹ đóng góp tự nguyện"
-              value={formatCurrency(
-                Number(overview?.totalVoluntaryCollected ?? 0),
-              )}
-              prefix={
-                <HeartOutlined style={{ color: '#1e3a8a', marginRight: 6 }} />
-              }
-              styles={{ content: { color: '#1e3a8a', fontWeight: 700 } }}
-            />
+          <Card loading={loading} className="kpi-card" style={kpiCardStyle}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'flex-start',
+                gap: 12,
+              }}
+            >
+              <Statistic
+                title="Quỹ đóng góp tự nguyện"
+                value={formatCurrency(
+                  Number(overview?.totalVoluntaryCollected ?? 0),
+                )}
+                styles={{ content: { color: '#1E3A8A', fontWeight: 700 } }}
+              />
+              <div style={iconBoxStyle('#EFF6FF', '#1E3A8A')}>
+                <HeartOutlined />
+              </div>
+            </div>
             <Text
               type="secondary"
-              style={{ fontSize: 13, marginTop: 8, display: 'block' }}
+              style={{ fontSize: 13, marginTop: 10, display: 'block' }}
             >
               Tổng vận động các đợt quỹ
             </Text>
@@ -346,24 +394,31 @@ export function DashboardPage() {
       {/* Hàng 2 (Tài chính): 4 thẻ KPI */}
       <Row gutter={[16, 16]}>
         <Col xs={24} sm={12} lg={6}>
-          <Card loading={loading} style={cardStyle}>
-            <Statistic
-              title="Đã thu phí bắt buộc"
-              value={formatCurrency(
-                Number(overview?.totalMandatoryCollected ?? 0),
-              )}
-              prefix={
-                <CheckCircleOutlined
-                  style={{ color: '#16a34a', marginRight: 6 }}
-                />
-              }
-              styles={{ content: { color: '#16a34a', fontWeight: 700 } }}
-            />
+          <Card loading={loading} className="kpi-card" style={kpiCardStyle}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'flex-start',
+                gap: 12,
+              }}
+            >
+              <Statistic
+                title="Đã thu phí bắt buộc"
+                value={formatCurrency(
+                  Number(overview?.totalMandatoryCollected ?? 0),
+                )}
+                styles={{ content: { color: '#059669', fontWeight: 700 } }}
+              />
+              <div style={iconBoxStyle('#ECFDF5', '#059669')}>
+                <CheckCircleOutlined />
+              </div>
+            </div>
             <Text
               style={{
                 fontSize: 13,
-                color: '#dc2626',
-                marginTop: 8,
+                color: '#DC2626',
+                marginTop: 10,
                 display: 'block',
                 fontWeight: 500,
               }}
@@ -375,22 +430,31 @@ export function DashboardPage() {
         </Col>
 
         <Col xs={24} sm={12} lg={6}>
-          <Card loading={loading} style={cardStyle}>
-            <Statistic
-              title="Phí gửi xe đã thu"
-              value={formatCurrency(
-                Number(overview?.totalParkingCollected ?? 0),
-              )}
-              prefix={
-                <CarOutlined style={{ color: '#1e3a8a', marginRight: 6 }} />
-              }
-              styles={{ content: { color: '#1e3a8a', fontWeight: 700 } }}
-            />
+          <Card loading={loading} className="kpi-card" style={kpiCardStyle}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'flex-start',
+                gap: 12,
+              }}
+            >
+              <Statistic
+                title="Phí gửi xe đã thu"
+                value={formatCurrency(
+                  Number(overview?.totalParkingCollected ?? 0),
+                )}
+                styles={{ content: { color: '#1E3A8A', fontWeight: 700 } }}
+              />
+              <div style={iconBoxStyle('#EFF6FF', '#1E3A8A')}>
+                <CarOutlined />
+              </div>
+            </div>
             <Text
               style={{
                 fontSize: 13,
-                color: '#dc2626',
-                marginTop: 8,
+                color: '#DC2626',
+                marginTop: 10,
                 display: 'block',
                 fontWeight: 500,
               }}
@@ -401,24 +465,31 @@ export function DashboardPage() {
         </Col>
 
         <Col xs={24} sm={12} lg={6}>
-          <Card loading={loading} style={cardStyle}>
-            <Statistic
-              title="Thu hộ Điện / Nước / Internet"
-              value={formatCurrency(
-                Number(overview?.totalUtilityCollected ?? 0),
-              )}
-              prefix={
-                <ThunderboltOutlined
-                  style={{ color: '#d97706', marginRight: 6 }}
-                />
-              }
-              styles={{ content: { color: '#d97706', fontWeight: 700 } }}
-            />
+          <Card loading={loading} className="kpi-card" style={kpiCardStyle}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'flex-start',
+                gap: 12,
+              }}
+            >
+              <Statistic
+                title="Thu hộ Điện / Nước / Internet"
+                value={formatCurrency(
+                  Number(overview?.totalUtilityCollected ?? 0),
+                )}
+                styles={{ content: { color: '#D97706', fontWeight: 700 } }}
+              />
+              <div style={iconBoxStyle('#FFFBEB', '#D97706')}>
+                <ThunderboltOutlined />
+              </div>
+            </div>
             <Text
               style={{
                 fontSize: 13,
-                color: '#dc2626',
-                marginTop: 8,
+                color: '#DC2626',
+                marginTop: 10,
                 display: 'block',
                 fontWeight: 500,
               }}
@@ -429,20 +500,27 @@ export function DashboardPage() {
         </Col>
 
         <Col xs={24} sm={12} lg={6}>
-          <Card loading={loading} style={cardStyle}>
-            <Statistic
-              title="Tổng công nợ quá hạn"
-              value={formatCurrency(Number(overview?.overdueDebt ?? 0))}
-              prefix={
-                <ExclamationCircleOutlined
-                  style={{ color: '#dc2626', marginRight: 6 }}
-                />
-              }
-              styles={{ content: { color: '#dc2626', fontWeight: 700 } }}
-            />
+          <Card loading={loading} className="kpi-card" style={kpiCardStyle}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'flex-start',
+                gap: 12,
+              }}
+            >
+              <Statistic
+                title="Tổng công nợ quá hạn"
+                value={formatCurrency(Number(overview?.overdueDebt ?? 0))}
+                styles={{ content: { color: '#DC2626', fontWeight: 700 } }}
+              />
+              <div style={iconBoxStyle('#FEF2F2', '#DC2626')}>
+                <ExclamationCircleOutlined />
+              </div>
+            </div>
             <Text
               type="secondary"
-              style={{ fontSize: 13, marginTop: 8, display: 'block' }}
+              style={{ fontSize: 13, marginTop: 10, display: 'block' }}
             >
               Các khoản bắt buộc quá hạn nộp
             </Text>
@@ -453,13 +531,7 @@ export function DashboardPage() {
       {/* Hàng 3: Bảng tiến độ đợt thu & Quỹ tự nguyện + Cảnh báo hết hạn tạm trú */}
       <Row gutter={[16, 16]} align="top">
         <Col xs={24} lg={14}>
-          <Card
-            title="Tiến độ các đợt thu phí gần nhất"
-            style={{
-              borderRadius: 12,
-              boxShadow: '0 2px 10px rgba(15, 41, 74, 0.05)',
-            }}
-          >
+          <Card title="Tiến độ các đợt thu phí gần nhất">
             <Table<DashboardCampaignRow>
               rowKey="id"
               columns={campaignColumns}
@@ -474,13 +546,7 @@ export function DashboardPage() {
 
         <Col xs={24} lg={10}>
           <Space orientation="vertical" size={16} style={{ width: '100%' }}>
-            <Card
-              title="Tổng hợp Quỹ đóng góp tự nguyện"
-              style={{
-                borderRadius: 12,
-                boxShadow: '0 2px 10px rgba(15, 41, 74, 0.05)',
-              }}
-            >
+            <Card title="Tổng hợp Quỹ đóng góp tự nguyện">
               <Table<VoluntarySummaryItem>
                 rowKey="id"
                 columns={voluntaryColumns}
@@ -515,10 +581,6 @@ export function DashboardPage() {
                   Quản lý nhân khẩu
                 </Button>
               }
-              style={{
-                borderRadius: 12,
-                boxShadow: '0 2px 10px rgba(15, 41, 74, 0.05)',
-              }}
             >
               {expiringResidents.length === 0 && !loading ? (
                 <Empty

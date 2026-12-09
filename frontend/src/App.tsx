@@ -19,10 +19,51 @@ export function App() {
   return (
     <ConfigProvider
       locale={viVN}
+      tag={{ variant: 'filled' }}
       theme={{
         token: {
-          colorPrimary: '#1e3a8a',
+          colorPrimary: '#1E3A8A',
+          colorInfo: '#2563EB',
+          colorSuccess: '#059669',
+          colorWarning: '#D97706',
+          colorError: '#DC2626',
+          colorBgLayout: '#F8FAFC',
+          colorText: '#0F172A',
+          colorTextSecondary: '#64748B',
           borderRadius: 8,
+          borderRadiusLG: 14,
+          fontFamily:
+            "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif",
+        },
+        components: {
+          Card: {
+            boxShadowTertiary:
+              '0 1px 3px rgba(15,23,42,0.04), 0 6px 16px rgba(15,23,42,0.03)',
+            colorBorderSecondary: 'transparent',
+          },
+          Table: {
+            headerBg: '#F8FAFC',
+            headerColor: '#475569',
+            rowHoverBg: '#F1F5F9',
+            borderColor: '#F1F5F9',
+          },
+          Button: {
+            controlHeight: 38,
+          },
+          Input: {
+            controlHeight: 38,
+          },
+          Select: {
+            controlHeight: 38,
+          },
+          Menu: {
+            darkItemBg: 'transparent',
+            darkSubMenuItemBg: 'transparent',
+            darkItemSelectedBg: '#2563EB',
+            darkItemHoverBg: 'rgba(255, 255, 255, 0.08)',
+            itemBorderRadius: 10,
+            itemMarginInline: 12,
+          },
         },
       }}
     >

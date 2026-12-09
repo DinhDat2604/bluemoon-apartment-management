@@ -378,10 +378,10 @@ export function MainLayout() {
         collapsible
         collapsed={collapsed}
         onCollapse={setCollapsed}
-        width={240}
+        width={248}
         style={{
-          background: '#0f294a',
-          boxShadow: '2px 0 8px rgba(15, 41, 74, 0.15)',
+          background: 'linear-gradient(180deg, #0F172A 0%, #1E293B 100%)',
+          boxShadow: '2px 0 12px rgba(15, 23, 42, 0.16)',
         }}
       >
         <div
@@ -390,39 +390,58 @@ export function MainLayout() {
             height: 64,
             display: 'flex',
             alignItems: 'center',
-            justifyContent: collapsed ? 'center' : 'flex-start',
-            padding: collapsed ? '0 12px' : '0 20px',
+            justifyContent: collapsed ? 'center' : 'space-between',
+            padding: collapsed ? '0 12px' : '0 18px',
             gap: 10,
             cursor: 'pointer',
-            borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
+            borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
           }}
         >
-          <div
-            style={{
-              width: 34,
-              height: 34,
-              borderRadius: 8,
-              background: '#1e3a8a',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0,
-            }}
-          >
-            <BankOutlined style={{ fontSize: 18, color: '#ffffff' }} />
-          </div>
-          {!collapsed && (
-            <Text
-              strong
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div
               style={{
-                color: '#ffffff',
-                fontSize: 15,
-                letterSpacing: 0.6,
-                whiteSpace: 'nowrap',
+                width: 34,
+                height: 34,
+                borderRadius: 10,
+                background: 'linear-gradient(135deg, #2563EB 0%, #1E3A8A 100%)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+                boxShadow: '0 4px 10px rgba(37, 99, 235, 0.35)',
               }}
             >
-              BLUEMOON ADMIN
-            </Text>
+              <BankOutlined style={{ fontSize: 18, color: '#ffffff' }} />
+            </div>
+            {!collapsed && (
+              <Text
+                strong
+                style={{
+                  color: '#ffffff',
+                  fontSize: 15,
+                  letterSpacing: 0.4,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                BlueMoon
+              </Text>
+            )}
+          </div>
+          {!collapsed && (
+            <span
+              style={{
+                fontSize: 11,
+                fontWeight: 600,
+                color: '#93C5FD',
+                background: 'rgba(37, 99, 235, 0.22)',
+                border: '1px solid rgba(147, 197, 253, 0.25)',
+                padding: '2px 8px',
+                borderRadius: 999,
+                lineHeight: 1.4,
+              }}
+            >
+              v3.0
+            </span>
           )}
         </div>
 
@@ -433,27 +452,29 @@ export function MainLayout() {
           items={sidebarItems}
           onClick={({ key }) => navigate(key)}
           style={{
-            background: '#0f294a',
+            background: 'transparent',
             borderRight: 0,
-            marginTop: 8,
+            marginTop: 10,
           }}
         />
       </Sider>
 
-      <Layout style={{ background: '#f5f7fa' }}>
+      <Layout style={{ background: '#F8FAFC' }}>
         <Header
           style={{
-            background: '#ffffff',
+            background: 'rgba(255, 255, 255, 0.85)',
+            backdropFilter: 'blur(8px)',
+            WebkitBackdropFilter: 'blur(8px)',
             padding: '0 24px',
             height: 64,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: 16,
-            boxShadow: '0 1px 4px rgba(15, 41, 74, 0.08)',
+            borderBottom: '1px solid #E2E8F0',
             position: 'sticky',
             top: 0,
-            zIndex: 10,
+            zIndex: 99,
           }}
         >
           <Title
