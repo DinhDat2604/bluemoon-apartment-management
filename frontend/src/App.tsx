@@ -13,6 +13,7 @@ import { LoginPage } from './pages/LoginPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RegisterPage } from './pages/RegisterPage';
 import { ResidentsPage } from './pages/ResidentsPage';
+import { RoomsPage } from './pages/RoomsPage';
 import { VehiclesPage } from './pages/VehiclesPage';
 
 export function App() {
@@ -83,6 +84,7 @@ export function App() {
               <Route path="/" element={<Navigate to="/dashboard" replace />} />
               <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/households" element={<HouseholdsPage />} />
+              <Route path="/rooms" element={<RoomsPage />} />
               <Route path="/residents" element={<ResidentsPage />} />
               <Route path="/vehicles" element={<VehiclesPage />} />
               <Route path="/campaigns" element={<CampaignsPage />} />

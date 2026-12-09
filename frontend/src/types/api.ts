@@ -455,3 +455,42 @@ export interface QueryAuditLogsParams {
   action?: string;
   userId?: number;
 }
+
+export type RoomStatus = 'CON_TRONG' | 'DA_CHO_THUE';
+
+export interface Room {
+  id: number;
+  roomCode: string;
+  address: string;
+  floor: number;
+  basePrice: number | string;
+  status: RoomStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateRoomPayload {
+  roomCode: string;
+  address: string;
+  floor: number;
+  basePrice: number;
+  status?: RoomStatus;
+}
+
+export type UpdateRoomPayload = Partial<CreateRoomPayload>;
+
+export interface QueryRoomParams {
+  page?: number;
+  limit?: number;
+  keyword?: string;
+  status?: RoomStatus;
+}
+
+export interface RoomListResponse extends PaginatedData<Room> {
+  total: number;
+  page: number;
+  limit: number;
+  totalRooms: number;
+  availableCount: number;
+  rentedCount: number;
+}

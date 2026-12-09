@@ -8,6 +8,7 @@ import {
   PrismaClient,
   ResidentStatus,
   Role,
+  RoomStatus,
   VehicleType,
 } from '../generated/prisma/client';
 
@@ -763,6 +764,119 @@ async function main() {
         licensePlate: v.licensePlate,
         brand: v.brand,
         isActive: v.isActive,
+      },
+    });
+  }
+
+  // 7. Tạo 12 phòng mẫu (FT-01) đa dạng tầng, 3 địa chỉ cơ sở, giá 2.500.000đ - 6.500.000đ
+  const roomsData: Array<{
+    roomCode: string;
+    address: string;
+    floor: number;
+    basePrice: number;
+    status: RoomStatus;
+  }> = [
+    {
+      roomCode: 'P101',
+      address: 'Cơ sở 1 - Tòa A BlueMoon',
+      floor: 1,
+      basePrice: 2500000,
+      status: RoomStatus.CON_TRONG,
+    },
+    {
+      roomCode: 'P102',
+      address: 'Cơ sở 1 - Tòa A BlueMoon',
+      floor: 1,
+      basePrice: 2800000,
+      status: RoomStatus.DA_CHO_THUE,
+    },
+    {
+      roomCode: 'P205',
+      address: 'Cơ sở 1 - Tòa A BlueMoon',
+      floor: 2,
+      basePrice: 3200000,
+      status: RoomStatus.DA_CHO_THUE,
+    },
+    {
+      roomCode: 'P308',
+      address: 'Cơ sở 1 - Tòa A BlueMoon',
+      floor: 3,
+      basePrice: 3500000,
+      status: RoomStatus.CON_TRONG,
+    },
+    {
+      roomCode: 'B201',
+      address: 'Cơ sở 2 - Tòa B BlueMoon',
+      floor: 2,
+      basePrice: 3800000,
+      status: RoomStatus.DA_CHO_THUE,
+    },
+    {
+      roomCode: 'B402',
+      address: 'Cơ sở 2 - Tòa B BlueMoon',
+      floor: 4,
+      basePrice: 4200000,
+      status: RoomStatus.CON_TRONG,
+    },
+    {
+      roomCode: 'B506',
+      address: 'Cơ sở 2 - Tòa B BlueMoon',
+      floor: 5,
+      basePrice: 4500000,
+      status: RoomStatus.DA_CHO_THUE,
+    },
+    {
+      roomCode: 'B809',
+      address: 'Cơ sở 2 - Tòa B BlueMoon',
+      floor: 8,
+      basePrice: 4900000,
+      status: RoomStatus.CON_TRONG,
+    },
+    {
+      roomCode: 'C103',
+      address: 'Cơ sở 3 - Khu Dịch vụ BlueMoon',
+      floor: 1,
+      basePrice: 5200000,
+      status: RoomStatus.DA_CHO_THUE,
+    },
+    {
+      roomCode: 'C304',
+      address: 'Cơ sở 3 - Khu Dịch vụ BlueMoon',
+      floor: 3,
+      basePrice: 5600000,
+      status: RoomStatus.CON_TRONG,
+    },
+    {
+      roomCode: 'C601',
+      address: 'Cơ sở 3 - Khu Dịch vụ BlueMoon',
+      floor: 6,
+      basePrice: 6000000,
+      status: RoomStatus.DA_CHO_THUE,
+    },
+    {
+      roomCode: 'C1002',
+      address: 'Cơ sở 3 - Khu Dịch vụ BlueMoon',
+      floor: 10,
+      basePrice: 6500000,
+      status: RoomStatus.CON_TRONG,
+    },
+  ];
+
+  for (const room of roomsData) {
+    await prisma.room.upsert({
+      where: { roomCode: room.roomCode },
+      update: {
+        address: room.address,
+        floor: room.floor,
+        basePrice: room.basePrice,
+        status: room.status,
+      },
+      create: {
+        roomCode: room.roomCode,
+        address: room.address,
+        floor: room.floor,
+        basePrice: room.basePrice,
+        status: room.status,
       },
     });
   }

@@ -1,4 +1,5 @@
 import {
+  ApartmentOutlined,
   BankOutlined,
   CarOutlined,
   CheckCircleOutlined,
@@ -64,6 +65,11 @@ const BASE_SIDEBAR_ITEMS: NonNullable<MenuProps['items']> = [
     label: 'Quản lý Hộ gia đình',
   },
   {
+    key: '/rooms',
+    icon: <ApartmentOutlined />,
+    label: 'Quản lý Phòng',
+  },
+  {
     key: '/residents',
     icon: <TeamOutlined />,
     label: 'Quản lý Nhân khẩu',
@@ -88,6 +94,7 @@ const BASE_SIDEBAR_ITEMS: NonNullable<MenuProps['items']> = [
 const PAGE_TITLES: Record<string, string> = {
   '/dashboard': 'Tổng quan & Thống kê',
   '/households': 'Quản lý Hộ gia đình',
+  '/rooms': 'Quản lý Phòng',
   '/residents': 'Quản lý Nhân khẩu',
   '/vehicles': 'Quản lý Phương tiện',
   '/campaigns': 'Quản lý Khoản thu',
@@ -177,6 +184,7 @@ export function MainLayout() {
     const keys = [
       '/dashboard',
       '/households',
+      '/rooms',
       '/residents',
       '/vehicles',
       '/campaigns',

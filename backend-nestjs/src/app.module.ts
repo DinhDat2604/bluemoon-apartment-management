@@ -13,6 +13,7 @@ import { StatisticsModule } from './modules/statistics/statistics.module';
 import { VehiclesModule } from './modules/vehicles/vehicles.module';
 import { HouseholdsModule } from './modules/households/households.module';
 import { ResidentsModule } from './modules/residents/residents.module';
+import { RoomsModule } from './modules/rooms/rooms.module';
 import { PrismaModule } from './prisma/prisma.module';
 
 @Module({
@@ -27,6 +28,7 @@ import { PrismaModule } from './prisma/prisma.module';
     CollectionsModule,
     StatisticsModule,
     VehiclesModule,
+    RoomsModule,
   ],
   controllers: [AppController],
   providers: [

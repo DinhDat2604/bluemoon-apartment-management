@@ -46,6 +46,11 @@ enum PaymentStatus {
   DA_DONG
 }
 
+enum RoomStatus {
+  CON_TRONG
+  DA_CHO_THUE
+}
+
 model User {
   id                Int               @id @default(autoincrement())
   username          String            @unique
@@ -168,4 +173,17 @@ model AuditLog {
   createdAt  DateTime @default(now()) @map("created_at")
 
   @@map("audit_logs")
+}
+
+model Room {
+  id        Int        @id @default(autoincrement())
+  roomCode  String     @unique @map("room_code")
+  address   String
+  floor     Int
+  basePrice Decimal    @db.Decimal(12, 2) @map("base_price")
+  status    RoomStatus @default(CON_TRONG)
+  createdAt DateTime   @default(now()) @map("created_at")
+  updatedAt DateTime   @updatedAt @map("updated_at")
+
+  @@map("rooms")
 }
