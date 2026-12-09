@@ -42,7 +42,7 @@ export function ProfilePage() {
             ? 'Trưởng Ban quản trị (ADMIN_BQT)'
             : 'Cán bộ thu phí (STAFF_BQT)',
         fullName: user.fullName,
-        phone: user.phone,
+        phone: user.phone ?? '',
       });
     }
   }, [user, profileForm]);

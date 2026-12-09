@@ -2,7 +2,7 @@ import { ConfigProvider } from 'antd';
 import viVN from 'antd/locale/vi_VN';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ProtectedRoute } from './components/ProtectedRoute';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { MainLayout } from './layouts/MainLayout';
 import { AuditLogsPage } from './pages/AuditLogsPage';
 import { DashboardPage } from './pages/DashboardPage';
@@ -12,7 +12,28 @@ import { LoginPage } from './pages/LoginPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RegisterPage } from './pages/RegisterPage';
 import { RoomsPage } from './pages/RoomsPage';
+import { TenantPortalPage } from './pages/TenantPortalPage';
 import { TenantsPage } from './pages/TenantsPage';
+import { UsersPage } from './pages/UsersPage';
+
+function RoleHomeRedirect() {
+  const { user, isAuthenticated, loading } = useAuth();
+
+  if (loading) {
+    return null;
+  }
+
+  if (!isAuthenticated || !user) {
+    return <Navigate to="/login" replace />;
+  }
+
+  return (
+    <Navigate
+      to={user.role === 'TENANT' ? '/tenant-portal' : '/dashboard'}
+      replace
+    />
+  );
+}
 
 export function App() {
   return (
@@ -72,24 +93,50 @@ export function App() {
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
 
+            {/* Cổng thông tin Di động Khách thuê (chỉ TENANT) */}
+            <Route
+              path="/tenant-portal"
+              element={
+                <ProtectedRoute allowedRoles={['TENANT']}>
+                  <TenantPortalPage />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Các route Quản trị (chỉ ADMIN_BQT & STAFF_BQT) */}
             <Route
               element={
-                <ProtectedRoute>
+                <ProtectedRoute allowedRoles={['ADMIN_BQT', 'STAFF_BQT']}>
                   <MainLayout />
                 </ProtectedRoute>
               }
             >
-              <Route path="/" element={<Navigate to="/dashboard" replace />} />
+              <Route path="/" element={<RoleHomeRedirect />} />
               <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/rooms" element={<RoomsPage />} />
               <Route path="/tenants" element={<TenantsPage />} />
               <Route path="/fee-configs" element={<FeeConfigsPage />} />
               <Route path="/invoices" element={<InvoicesPage />} />
-              <Route path="/audit-logs" element={<AuditLogsPage />} />
+              <Route
+                path="/users"
+                element={
+                  <ProtectedRoute allowedRoles={['ADMIN_BQT']}>
+                    <UsersPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/audit-logs"
+                element={
+                  <ProtectedRoute allowedRoles={['ADMIN_BQT']}>
+                    <AuditLogsPage />
+                  </ProtectedRoute>
+                }
+              />
               <Route path="/profile" element={<ProfilePage />} />
             </Route>
 
-            <Route path="*" element={<Navigate to="/dashboard" replace />} />
+            <Route path="*" element={<RoleHomeRedirect />} />
           </Routes>
         </BrowserRouter>
       </AuthProvider>

@@ -11,7 +11,10 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
 import { CurrentUser } from './decorators/current-user.decorator';
 import { Public } from './decorators/public.decorator';
-import { ChangePasswordDto } from './dto/change-password.dto';
+import {
+  ChangePasswordDto,
+  PostChangePasswordDto,
+} from './dto/change-password.dto';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
@@ -24,7 +27,7 @@ export class AuthController {
 
   @Public()
   @Post('register')
-  @ApiOperation({ summary: 'Đăng ký tài khoản mới cho thành viên BQT' })
+  @ApiOperation({ summary: 'Đăng ký tài khoản mới cho Khách thuê (TENANT)' })
   register(@Body() dto: RegisterDto) {
     return this.authService.register(dto);
   }
@@ -38,7 +41,7 @@ export class AuthController {
   }
 
   @Get('me')
-  @ApiOperation({ summary: 'Lấy thông tin cán bộ BQT đang đăng nhập' })
+  @ApiOperation({ summary: 'Lấy thông tin tài khoản đang đăng nhập' })
   getMe(@CurrentUser('id') userId: number) {
     return this.authService.getMe(userId);
   }
@@ -50,6 +53,18 @@ export class AuthController {
     @Body() dto: UpdateProfileDto,
   ) {
     return this.authService.updateProfile(userId, dto);
+  }
+
+  @Post('change-password')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Đổi mật khẩu tài khoản hiện tại (kiểm tra độ mạnh mật khẩu)',
+  })
+  postChangePassword(
+    @CurrentUser('id') userId: number,
+    @Body() dto: PostChangePasswordDto,
+  ) {
+    return this.authService.changePasswordWithCurrent(userId, dto);
   }
 
   @Put('password')

@@ -11,7 +11,9 @@ import { FeeConfigsModule } from './modules/fee-configs/fee-configs.module';
 import { InvoicesModule } from './modules/invoices/invoices.module';
 import { RoomsModule } from './modules/rooms/rooms.module';
 import { StatisticsModule } from './modules/statistics/statistics.module';
+import { TenantPortalModule } from './modules/tenant-portal/tenant-portal.module';
 import { TenantsModule } from './modules/tenants/tenants.module';
+import { UsersModule } from './modules/users/users.module';
 import { PrismaModule } from './prisma/prisma.module';
 
 @Module({
@@ -20,10 +22,12 @@ import { PrismaModule } from './prisma/prisma.module';
     PrismaModule,
     AuditLogsModule,
     AuthModule,
+    UsersModule,
     RoomsModule,
     FeeConfigsModule,
     TenantsModule,
     InvoicesModule,
+    TenantPortalModule,
     StatisticsModule,
   ],
   controllers: [AppController],

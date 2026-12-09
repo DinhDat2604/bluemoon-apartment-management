@@ -11,6 +11,7 @@ import {
   SearchOutlined,
   TeamOutlined,
   UserOutlined,
+  UserSwitchOutlined,
 } from '@ant-design/icons';
 import {
   Avatar,
@@ -32,6 +33,7 @@ import type { ColumnsType } from 'antd/es/table';
 import { useEffect, useMemo, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { roomsApi } from '../api/roomsApi';
+import { ChangePasswordModal } from '../components/ChangePasswordModal';
 import { useAuth } from '../context/AuthContext';
 import type { Room, RoomActiveTenantItem } from '../types/api';
 import { formatCurrency, formatDate } from '../utils/format';
@@ -73,12 +75,14 @@ const PAGE_TITLES: Record<string, string> = {
   '/tenants': 'Hồ sơ Khách thuê',
   '/fee-configs': 'Cấu hình Đơn giá',
   '/invoices': 'Hóa đơn & Thu tiền',
+  '/users': 'Quản lý Tài khoản',
   '/audit-logs': 'Nhật ký thao tác',
   '/profile': 'Hồ sơ cá nhân & Bảo mật',
 };
 
 export function MainLayout() {
   const [collapsed, setCollapsed] = useState(false);
+  const [changePwdOpen, setChangePwdOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
@@ -122,6 +126,11 @@ export function MainLayout() {
       return [
         ...BASE_SIDEBAR_ITEMS,
         {
+          key: '/users',
+          icon: <UserSwitchOutlined />,
+          label: 'Quản lý Tài khoản',
+        },
+        {
           key: '/audit-logs',
           icon: <HistoryOutlined />,
           label: 'Nhật ký thao tác',
@@ -145,6 +154,7 @@ export function MainLayout() {
       '/tenants',
       '/fee-configs',
       '/invoices',
+      '/users',
       '/audit-logs',
     ];
     const matched = keys.find((key) => location.pathname.startsWith(key));
@@ -193,7 +203,7 @@ export function MainLayout() {
       key: 'password',
       icon: <LockOutlined />,
       label: 'Đổi mật khẩu',
-      onClick: () => navigate('/profile'),
+      onClick: () => setChangePwdOpen(true),
     },
     {
       type: 'divider',
@@ -497,6 +507,11 @@ export function MainLayout() {
           </Space>
         ) : null}
       </Drawer>
+
+      <ChangePasswordModal
+        open={changePwdOpen}
+        onClose={() => setChangePwdOpen(false)}
+      />
     </Layout>
   );
 }

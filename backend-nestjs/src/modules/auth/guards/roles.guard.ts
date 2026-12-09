@@ -29,7 +29,7 @@ export class RolesGuard implements CanActivate {
 
     if (!userRole || !requiredRoles.includes(userRole)) {
       throw new ForbiddenException(
-        'Bạn không có quyền thực hiện thao tác này (chỉ dành cho ADMIN_BQT)',
+        'Bạn không có quyền truy cập chức năng này',
       );
     }
 

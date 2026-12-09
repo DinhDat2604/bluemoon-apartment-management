@@ -5,8 +5,10 @@ export interface AuthUser {
   id: number;
   username: string;
   fullName: string;
-  phone: string;
+  phone: string | null;
   role: Role;
+  isActive: boolean;
+  tenantId: number | null;
 }
 
 export const CurrentUser = createParamDecorator(

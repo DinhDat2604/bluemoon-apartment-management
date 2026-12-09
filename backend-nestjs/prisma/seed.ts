@@ -15,40 +15,45 @@ const prisma = new PrismaClient({ adapter });
 async function main() {
   console.log('🌱 Bắt đầu nạp dữ liệu mẫu Hệ thống Quản lý Nhà trọ BlueMoon...');
 
-  // 1. Tạo tài khoản Ban quản trị & Nhân viên (mật khẩu mặc định: 123456)
-  const passwordHash = await bcrypt.hash('123456', 10);
+  // 1. Tạo tài khoản Ban quản trị & Nhân viên (admin: Admin@123, staff: 123456)
+  const adminPasswordHash = await bcrypt.hash('Admin@123', 10);
+  const staffPasswordHash = await bcrypt.hash('123456', 10);
 
   await prisma.user.upsert({
     where: { username: 'admin' },
     update: {
-      passwordHash,
+      passwordHash: adminPasswordHash,
       fullName: 'Nguyễn Minh Tuấn',
       phone: '0901234567',
       role: Role.ADMIN_BQT,
+      isActive: true,
     },
     create: {
       username: 'admin',
-      passwordHash,
+      passwordHash: adminPasswordHash,
       fullName: 'Nguyễn Minh Tuấn',
       phone: '0901234567',
       role: Role.ADMIN_BQT,
+      isActive: true,
     },
   });
 
   await prisma.user.upsert({
     where: { username: 'staff' },
     update: {
-      passwordHash,
+      passwordHash: staffPasswordHash,
       fullName: 'Trần Văn Nhân Viên',
       phone: '0912345679',
       role: Role.STAFF_BQT,
+      isActive: true,
     },
     create: {
       username: 'staff',
-      passwordHash,
+      passwordHash: staffPasswordHash,
       fullName: 'Trần Văn Nhân Viên',
       phone: '0912345679',
       role: Role.STAFF_BQT,
+      isActive: true,
     },
   });
 
@@ -557,6 +562,63 @@ async function main() {
         status: InvoiceStatus.CHUA_THANH_TOAN,
         paymentMethod: null,
         paidAt: null,
+      },
+    });
+  }
+
+  // 7. Tạo 2 tài khoản Khách thuê mẫu (tenant1 / Tenant@123 và tenant2 / Tenant@123) liên kết với 2 khách thuê đang ở
+  const tenantPasswordHash = await bcrypt.hash('Tenant@123', 10);
+  const tenant1Profile = await prisma.tenant.findUnique({
+    where: { cccd: '001198001001' },
+    select: { id: true, fullName: true, phone: true },
+  });
+  const tenant2Profile = await prisma.tenant.findUnique({
+    where: { cccd: '001095002001' },
+    select: { id: true, fullName: true, phone: true },
+  });
+
+  if (tenant1Profile) {
+    await prisma.user.upsert({
+      where: { username: 'tenant1' },
+      update: {
+        passwordHash: tenantPasswordHash,
+        fullName: tenant1Profile.fullName,
+        phone: tenant1Profile.phone,
+        role: Role.TENANT,
+        isActive: true,
+        tenantId: tenant1Profile.id,
+      },
+      create: {
+        username: 'tenant1',
+        passwordHash: tenantPasswordHash,
+        fullName: tenant1Profile.fullName,
+        phone: tenant1Profile.phone,
+        role: Role.TENANT,
+        isActive: true,
+        tenantId: tenant1Profile.id,
+      },
+    });
+  }
+
+  if (tenant2Profile) {
+    await prisma.user.upsert({
+      where: { username: 'tenant2' },
+      update: {
+        passwordHash: tenantPasswordHash,
+        fullName: tenant2Profile.fullName,
+        phone: tenant2Profile.phone,
+        role: Role.TENANT,
+        isActive: true,
+        tenantId: tenant2Profile.id,
+      },
+      create: {
+        username: 'tenant2',
+        passwordHash: tenantPasswordHash,
+        fullName: tenant2Profile.fullName,
+        phone: tenant2Profile.phone,
+        role: Role.TENANT,
+        isActive: true,
+        tenantId: tenant2Profile.id,
       },
     });
   }

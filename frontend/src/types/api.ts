@@ -17,14 +17,16 @@ export interface PaginatedData<T> {
   meta: PaginationMeta;
 }
 
-export type Role = 'ADMIN_BQT' | 'STAFF_BQT' | 'RESIDENT';
+export type Role = 'ADMIN_BQT' | 'STAFF_BQT' | 'TENANT';
 
 export interface UserProfile {
   id: number;
   username: string;
   fullName: string;
-  phone: string;
+  phone: string | null;
   role: Role;
+  isActive?: boolean;
+  tenantId?: number | null;
   createdAt?: string;
 }
 
@@ -37,8 +39,7 @@ export interface RegisterPayload {
   username: string;
   password: string;
   fullName: string;
-  phone: string;
-  role?: Role;
+  phone?: string;
 }
 
 export interface LoginResponse {
@@ -53,6 +54,11 @@ export interface UpdateProfilePayload {
 
 export interface ChangePasswordPayload {
   oldPassword: string;
+  newPassword: string;
+}
+
+export interface PostChangePasswordPayload {
+  currentPassword: string;
   newPassword: string;
 }
 
@@ -399,4 +405,127 @@ export interface UpdateInvoicePayload {
 
 export interface PayInvoicePayload {
   paymentMethod: PaymentMethod;
+}
+
+// FT-11: Users Management
+export interface UserAccountTenantInfo {
+  id: number;
+  fullName: string;
+  cccd: string;
+  phone: string;
+  room?: {
+    id: number;
+    roomCode: string;
+    address: string;
+    floor: number;
+  };
+}
+
+export interface UserAccountItem {
+  id: number;
+  username: string;
+  fullName: string;
+  phone: string | null;
+  role: Role;
+  isActive: boolean;
+  tenantId: number | null;
+  createdAt: string;
+  tenant?: UserAccountTenantInfo | null;
+}
+
+export interface QueryUsersParams {
+  page?: number;
+  limit?: number;
+  keyword?: string;
+  role?: Role;
+  isActive?: boolean;
+}
+
+export interface AssignUserPayload {
+  tenantId: number;
+  userId?: number;
+  username?: string;
+  password?: string;
+  fullName?: string;
+  phone?: string;
+}
+
+// FT-06 & FT-07: Tenant Portal
+export interface TenantPortalRoommate {
+  id: number;
+  fullName: string;
+  phone: string;
+  isPrimary: boolean;
+  startDate: string;
+}
+
+export interface TenantPortalRoomResponse {
+  linked: boolean;
+  message: string | null;
+  tenant: {
+    id: number;
+    roomId: number;
+    fullName: string;
+    cccd: string;
+    phone: string;
+    backupPhone: string | null;
+    permanentAddress: string;
+    startDate: string;
+    isPrimary: boolean;
+    isActive: boolean;
+  } | null;
+  room: {
+    id: number;
+    roomCode: string;
+    address: string;
+    floor: number;
+    basePrice: number;
+    status: RoomStatus;
+  } | null;
+  roommates: TenantPortalRoommate[];
+}
+
+export interface TenantPortalInvoiceItem {
+  id: number;
+  invoiceCode: string;
+  roomId: number;
+  month: number;
+  year: number;
+  roomPrice: number | string;
+  electricOld: number;
+  electricNew: number;
+  electricUsage: number;
+  electricUnitPrice: number | string;
+  electricTotal: number | string;
+  waterOld: number;
+  waterNew: number;
+  waterUsage: number;
+  waterUnitPrice: number | string;
+  waterTotal: number | string;
+  fixedFeeTotal: number | string;
+  fixedFeeDetails: string | null;
+  fixedFeeItems: InvoiceFixedFeeItem[];
+  totalAmount: number | string;
+  dueDate: string;
+  status: InvoiceStatus;
+  paymentMethod: PaymentMethod | null;
+  paidAt: string | null;
+  createdAt: string;
+  room: {
+    id: number;
+    roomCode: string;
+    address: string;
+    floor: number;
+  };
+}
+
+export interface TenantPortalInvoicesResponse {
+  linked: boolean;
+  message: string | null;
+  items: TenantPortalInvoiceItem[];
+}
+
+export interface QueryTenantPortalInvoicesParams {
+  year?: number;
+  status?: InvoiceStatus;
 }

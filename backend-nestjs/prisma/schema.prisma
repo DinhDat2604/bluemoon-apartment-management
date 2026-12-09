@@ -15,7 +15,7 @@ datasource db {
 enum Role {
   ADMIN_BQT
   STAFF_BQT
-  RESIDENT
+  TENANT
 }
 
 enum RoomStatus {
@@ -38,8 +38,11 @@ model User {
   username     String     @unique
   passwordHash String
   fullName     String
-  phone        String
+  phone        String?
   role         Role       @default(ADMIN_BQT)
+  isActive     Boolean    @default(true) @map("is_active")
+  tenantId     Int?       @unique @map("tenant_id")
+  tenant       Tenant?    @relation(fields: [tenantId], references: [id], onDelete: SetNull)
   createdAt    DateTime   @default(now())
   auditLogs    AuditLog[]
 
@@ -85,6 +88,7 @@ model Tenant {
   startDate        DateTime @db.Date @map("start_date")
   isPrimary        Boolean  @default(false) @map("is_primary")
   isActive         Boolean  @default(true) @map("is_active")
+  user             User?
   createdAt        DateTime @default(now()) @map("created_at")
   updatedAt        DateTime @updatedAt @map("updated_at")
 

@@ -21,6 +21,7 @@ import { FeeConfigsService } from './fee-configs.service';
 @ApiTags('FeeConfigs')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(Role.ADMIN_BQT, Role.STAFF_BQT)
 @Controller('fee-configs')
 export class FeeConfigsController {
   constructor(private readonly feeConfigsService: FeeConfigsService) {}

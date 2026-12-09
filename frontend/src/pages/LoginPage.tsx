@@ -1,6 +1,6 @@
 import {
+  ApartmentOutlined,
   BankOutlined,
-  CarOutlined,
   CheckCircleOutlined,
   DollarOutlined,
   LockOutlined,
@@ -29,38 +29,46 @@ const { Title, Text, Paragraph } = Typography;
 
 const HIGHLIGHTS = [
   {
-    icon: <TeamOutlined style={{ fontSize: 20, color: '#93C5FD' }} />,
-    title: 'Quản lý Cư dân & Biến động Cư trú',
-    desc: 'Theo dõi hộ gia đình, lịch sử tạm trú / tạm vắng và cảnh báo hết hạn tự động.',
-  },
-  {
-    icon: <CarOutlined style={{ fontSize: 20, color: '#6EE7B7' }} />,
-    title: 'Kiểm soát Phương tiện & Bãi xe',
-    desc: 'Quản lý xe máy, ô tô theo từng căn hộ và tự động tính phí gửi xe hàng tháng.',
+    icon: <ApartmentOutlined style={{ fontSize: 20, color: '#93C5FD' }} />,
+    title: 'Quản lý Phòng & Sơ đồ Trực quan',
+    desc: 'Theo dõi trạng thái trống / đã thuê theo từng cơ sở, tầng và hồ sơ khách cư trú.',
   },
   {
     icon: <DollarOutlined style={{ fontSize: 20, color: '#FCD34D' }} />,
-    title: 'Thu phí & Thu hộ Minh bạch',
-    desc: 'Tự động tính phí diện tích, import hóa đơn Điện/Nước Excel, in biên lai và Audit Log.',
+    title: 'Hóa đơn Điện Nước & Biên lai Minh bạch',
+    desc: 'Chốt chỉ số điện nước hàng tháng, snapshot đơn giá và xuất biên lai PDF / ảnh PNG.',
+  },
+  {
+    icon: <TeamOutlined style={{ fontSize: 20, color: '#6EE7B7' }} />,
+    title: 'Cổng Thông tin Di động Khách thuê',
+    desc: 'Khách thuê tra cứu thông tin phòng, chỉ số công tơ và lịch sử đóng tiền mọi lúc.',
   },
 ];
 
 export function LoginPage() {
   const [form] = Form.useForm<LoginPayload>();
   const [submitting, setSubmitting] = useState(false);
-  const { login, isAuthenticated } = useAuth();
+  const { login, user, isAuthenticated } = useAuth();
   const navigate = useNavigate();
 
-  if (isAuthenticated) {
-    return <Navigate to="/" replace />;
+  if (isAuthenticated && user) {
+    return (
+      <Navigate
+        to={user.role === 'TENANT' ? '/tenant-portal' : '/dashboard'}
+        replace
+      />
+    );
   }
 
   const handleFinish = async (values: LoginPayload) => {
     setSubmitting(true);
     try {
-      await login(values.username, values.password);
+      const loggedUser = await login(values.username.trim(), values.password);
       message.success('Đăng nhập thành công!');
-      navigate('/', { replace: true });
+      navigate(
+        loggedUser.role === 'TENANT' ? '/tenant-portal' : '/dashboard',
+        { replace: true },
+      );
     } catch {
       // Lỗi đã được hiển thị qua axiosClient interceptor
     } finally {
@@ -162,7 +170,7 @@ export function LoginPage() {
               fontWeight: 600,
             }}
           >
-            Nền tảng Quản trị Chung cư Hiện đại
+            Nền tảng Quản trị Nhà trọ &amp; Phòng cho thuê
           </Tag>
           <Title
             level={1}
@@ -185,9 +193,9 @@ export function LoginPage() {
               marginBottom: 32,
             }}
           >
-            Hệ thống quản lý tập trung cho Ban quản trị chung cư: chuẩn hóa dữ
-            liệu dân cư, kiểm soát phương tiện ra vào và minh bạch toàn bộ quy
-            trình thu phí, đối soát công nợ.
+            Hệ thống quản lý tập trung cho Chủ nhà và Cổng tra cứu tiện lợi cho
+            Khách thuê: minh bạch chỉ số điện nước, quản lý tạm trú và đối soát
+            công nợ từng phòng.
           </Paragraph>
 
           <Space orientation="vertical" size={18} style={{ width: '100%' }}>
@@ -249,13 +257,13 @@ export function LoginPage() {
             <Space size={6}>
               <CheckCircleOutlined style={{ color: '#34D399' }} />
               <Text style={{ color: '#CBD5E1', fontSize: 12 }}>
-                Phân quyền RBAC
+                Phân quyền RBAC 3 vai trò
               </Text>
             </Space>
             <Space size={6}>
               <SafetyCertificateOutlined style={{ color: '#93C5FD' }} />
               <Text style={{ color: '#CBD5E1', fontSize: 12 }}>
-                Nhật ký kiểm toán Audit Log
+                Bảo mật JWT &amp; Audit Log
               </Text>
             </Space>
           </Space>
@@ -304,7 +312,7 @@ export function LoginPage() {
               Đăng nhập hệ thống
             </Title>
             <Text type="secondary" style={{ fontSize: 14 }}>
-              Chung cư BlueMoon — Cổng thông tin Ban quản trị
+              BlueMoon — Cổng Quản lý Chủ nhà &amp; Khách thuê
             </Text>
           </div>
 
@@ -358,9 +366,9 @@ export function LoginPage() {
           </Form>
 
           <div style={{ textAlign: 'center', marginBottom: 24 }}>
-            <Text type="secondary">Chưa có tài khoản BQT? </Text>
+            <Text type="secondary">Bạn là khách thuê mới? </Text>
             <Link to="/register" style={{ fontWeight: 600, color: '#1E3A8A' }}>
-              Đăng ký ngay
+              Đăng ký tài khoản khách thuê
             </Link>
           </div>
 
@@ -389,14 +397,14 @@ export function LoginPage() {
                   block
                   size="middle"
                   icon={<ThunderboltOutlined />}
-                  onClick={() => handleQuickFill('admin', '123456')}
+                  onClick={() => handleQuickFill('admin', 'Admin@123')}
                   style={{
                     fontWeight: 500,
                     color: '#1E3A8A',
                     borderColor: '#CBD5E1',
                   }}
                 >
-                  admin (BQT)
+                  Chủ nhà (admin)
                 </Button>
               </Col>
               <Col span={12}>
@@ -404,14 +412,14 @@ export function LoginPage() {
                   block
                   size="middle"
                   icon={<UserOutlined />}
-                  onClick={() => handleQuickFill('staff', '123456')}
+                  onClick={() => handleQuickFill('tenant1', 'Tenant@123')}
                   style={{
                     fontWeight: 500,
-                    color: '#0F172A',
+                    color: '#059669',
                     borderColor: '#CBD5E1',
                   }}
                 >
-                  staff (Thu phí)
+                  Khách thuê (tenant1)
                 </Button>
               </Col>
             </Row>
@@ -419,7 +427,8 @@ export function LoginPage() {
               type="secondary"
               style={{ fontSize: 11, display: 'block', marginTop: 8 }}
             >
-              Mật khẩu mặc định: <Text code>123456</Text>
+              Chủ nhà: <Text code>admin / Admin@123</Text> · Khách thuê:{' '}
+              <Text code>tenant1 / Tenant@123</Text>
             </Text>
           </div>
         </div>

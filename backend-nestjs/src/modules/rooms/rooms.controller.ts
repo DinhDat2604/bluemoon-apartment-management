@@ -26,6 +26,7 @@ import { RoomsService } from './rooms.service';
 @ApiTags('Rooms')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(Role.ADMIN_BQT, Role.STAFF_BQT)
 @Controller('rooms')
 export class RoomsController {
   constructor(private readonly roomsService: RoomsService) {}
