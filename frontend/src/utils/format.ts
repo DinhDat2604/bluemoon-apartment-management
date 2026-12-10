@@ -1,15 +1,4 @@
 import dayjs from 'dayjs';
-import type { FeeType } from '../types/api';
-
-export const FEE_TYPE_META: Record<FeeType, { label: string; color: string }> = {
-  PHI_QUAN_LY: { label: 'Phí quản lý', color: 'blue' },
-  PHI_DICH_VU: { label: 'Phí dịch vụ', color: 'cyan' },
-  QUY_TU_NGUYEN: { label: 'Quỹ tự nguyện', color: 'purple' },
-  PHI_GUI_XE: { label: 'Phí gửi xe', color: 'geekblue' },
-  TIEN_DIEN: { label: 'Tiền điện', color: 'gold' },
-  TIEN_NUOC: { label: 'Tiền nước', color: 'processing' },
-  TIEN_INTERNET: { label: 'Tiền Internet', color: 'magenta' },
-};
 
 export function formatCurrency(
   amount: number | string | null | undefined,
@@ -23,6 +12,12 @@ export function formatCurrency(
 
 export function formatDate(dateValue: string | Date | null | undefined): string {
   if (!dateValue) return '—';
+  const str = String(dateValue);
+  // Tránh lệch múi giờ đối với chuỗi ngày ISO UTC dạng YYYY-MM-DDT00:00:00.000Z
+  if (/^\d{4}-\d{2}-\d{2}/.test(str)) {
+    const [y, m, d] = str.slice(0, 10).split('-');
+    return `${d}/${m}/${y}`;
+  }
   return dayjs(dateValue).format('DD/MM/YYYY');
 }
 

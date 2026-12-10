@@ -1,17 +1,15 @@
 import {
-  CarOutlined,
+  ApartmentOutlined,
+  ArrowRightOutlined,
   CheckCircleOutlined,
-  DollarOutlined,
-  HeartOutlined,
   HomeOutlined,
   TeamOutlined,
-  ThunderboltOutlined,
 } from '@ant-design/icons';
 import {
   Button,
   Card,
   Col,
-  Progress,
+  Empty,
   Row,
   Space,
   Statistic,
@@ -23,34 +21,25 @@ import type { ColumnsType } from 'antd/es/table';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { statisticsApi } from '../api/statisticsApi';
-import type {
-  CampaignItem,
-  OverviewStatistics,
-  VoluntarySummaryItem,
-} from '../types/api';
-import { FEE_TYPE_META, formatCurrency } from '../utils/format';
+import type { OverviewStatistics } from '../types/api';
 
 const { Text } = Typography;
+
+type EmptyApartmentRow = OverviewStatistics['emptyApartmentList'][number];
 
 export function DashboardPage() {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [overview, setOverview] = useState<OverviewStatistics | null>(null);
-  const [recentCampaigns, setRecentCampaigns] = useState<CampaignItem[]>([]);
-  const [voluntarySummary, setVoluntarySummary] = useState<
-    VoluntarySummaryItem[]
-  >([]);
 
   useEffect(() => {
     let isMounted = true;
 
     statisticsApi
-      .fetchDashboardData()
+      .getOverview()
       .then((data) => {
         if (isMounted) {
-          setOverview(data.overview);
-          setRecentCampaigns(data.recentCampaigns);
-          setVoluntarySummary(data.voluntarySummary);
+          setOverview(data);
         }
       })
       .catch(() => {
@@ -67,338 +56,263 @@ export function DashboardPage() {
     };
   }, []);
 
-  const campaignColumns: ColumnsType<CampaignItem> = [
+  const iconBoxStyle = (bg: string, color: string) => ({
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: bg,
+    color,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    fontSize: 20,
+    flexShrink: 0,
+  });
+
+  const emptyColumns: ColumnsType<EmptyApartmentRow> = [
     {
-      title: 'Tên đợt thu',
-      dataIndex: 'title',
-      key: 'title',
-      render: (title: string, record) => {
-        const meta = FEE_TYPE_META[record.feeType];
-        return (
-          <Space orientation="vertical" size={4}>
-            <Text strong>{title}</Text>
-            <Tag color={meta.color} style={{ marginInlineEnd: 0 }}>
-              {meta.label}
-            </Tag>
-          </Space>
-        );
-      },
-    },
-    {
-      title: 'Đã thu / Dự kiến',
-      key: 'amount',
-      render: (_, record) => (
-        <Space orientation="vertical" size={0}>
-          <Text strong style={{ color: '#16a34a' }}>
-            {formatCurrency(record.totalCollectedAmount)}
-          </Text>
-          <Text type="secondary" style={{ fontSize: 12 }}>
-            {record.isMandatory
-              ? `/ ${formatCurrency(record.totalExpectedAmount)}`
-              : 'Đóng góp tự nguyện'}
-          </Text>
-        </Space>
+      title: 'Mã căn hộ',
+      dataIndex: 'apartmentCode',
+      key: 'apartmentCode',
+      width: 130,
+      render: (code: string) => (
+        <Text strong className="tabular-nums" style={{ color: '#1E3A8A' }}>
+          {code}
+        </Text>
       ),
     },
     {
-      title: 'Tiến độ hoàn thành',
-      key: 'progress',
-      width: 180,
-      render: (_, record) => {
-        const percent =
-          record.totalHouseholds > 0
-            ? Math.round((record.paidHouseholds / record.totalHouseholds) * 100)
-            : 0;
-        return (
-          <div>
-            <Progress percent={percent} size="small" strokeColor="#1e3a8a" />
-            <Text type="secondary" style={{ fontSize: 12 }}>
-              {record.paidHouseholds}/{record.totalHouseholds} hộ
-            </Text>
-          </div>
-        );
-      },
+      title: 'Tầng',
+      dataIndex: 'floor',
+      key: 'floor',
+      width: 110,
+      align: 'center',
+      render: (floor: number) => `Tầng ${floor}`,
+    },
+    {
+      title: 'Diện tích',
+      dataIndex: 'area',
+      key: 'area',
+      width: 130,
+      align: 'right',
+      render: (area: number | string) => (
+        <Text strong className="tabular-nums">
+          {Number(area)} m²
+        </Text>
+      ),
+    },
+    {
+      title: 'Ghi chú',
+      dataIndex: 'note',
+      key: 'note',
+      render: (note: string | null) => note || 'Căn hộ tiêu chuẩn BlueMoon',
+    },
+    {
+      title: 'Trạng thái',
+      key: 'status',
+      width: 120,
+      align: 'center',
+      render: () => <Tag color="green">Trống</Tag>,
     },
     {
       title: 'Thao tác',
-      key: 'action',
+      key: 'actions',
+      width: 165,
       align: 'right',
-      width: 100,
       render: (_, record) => (
         <Button
           type="primary"
           size="small"
-          icon={<DollarOutlined />}
-          onClick={() => navigate(`/collections?campaignId=${record.id}`)}
+          onClick={() => navigate(`/households?apartmentId=${record.id}`)}
         >
-          Thu phí
+          Lập hộ gia đình
         </Button>
       ),
     },
   ];
 
-  const voluntaryColumns: ColumnsType<VoluntarySummaryItem> = [
-    {
-      title: 'Tên quỹ',
-      dataIndex: 'title',
-      key: 'title',
-      render: (title: string) => <Text strong>{title}</Text>,
-    },
-    {
-      title: 'Số hộ tham gia',
-      key: 'participated',
-      align: 'center',
-      width: 130,
-      render: (_, record) => (
-        <Tag color="blue">
-          {record.participatedHouseholds}/{record.totalHouseholds} hộ
-        </Tag>
-      ),
-    },
-    {
-      title: 'Tổng tiền quyên góp',
-      dataIndex: 'totalCollectedAmount',
-      key: 'totalCollectedAmount',
-      align: 'right',
-      width: 160,
-      render: (amount: number) => (
-        <Text strong style={{ color: '#1e3a8a' }}>
-          {formatCurrency(amount)}
-        </Text>
-      ),
-    },
-  ];
+  const emptyApartmentsList = overview?.emptyApartmentList ?? [];
+  const occupiedCount =
+    Number(overview?.ownerOccupiedApartments ?? 0) +
+    Number(overview?.rentedApartments ?? 0);
 
   return (
     <Space orientation="vertical" size={20} style={{ width: '100%' }}>
-      {/* Hàng 1: 4 thẻ chỉ số KPI */}
+      {/* Hàng 4 thẻ KPI tổng quan Chung cư 30 tầng */}
       <Row gutter={[16, 16]}>
-        <Col xs={24} sm={12} xl={6}>
+        <Col xs={24} sm={12} lg={6}>
           <Card
             loading={loading}
-            style={{
-              borderRadius: 12,
-              boxShadow: '0 2px 10px rgba(15, 41, 74, 0.05)',
-              height: '100%',
-            }}
+            className="kpi-card"
+            style={{ borderRadius: 14, height: '100%' }}
           >
-            <Statistic
-              title="Tổng số căn hộ"
-              value={overview?.totalHouseholds ?? 0}
-              suffix="hộ"
-              prefix={
-                <HomeOutlined style={{ color: '#1e3a8a', marginRight: 6 }} />
-              }
-              styles={{ content: { color: '#0f294a', fontWeight: 700 } }}
-            />
-            <Text type="secondary" style={{ fontSize: 13, marginTop: 8, display: 'block' }}>
-              Chung cư BlueMoon
-            </Text>
-          </Card>
-        </Col>
-
-        <Col xs={24} sm={12} xl={6}>
-          <Card
-            loading={loading}
-            style={{
-              borderRadius: 12,
-              boxShadow: '0 2px 10px rgba(15, 41, 74, 0.05)',
-              height: '100%',
-            }}
-          >
-            <Statistic
-              title="Tổng số nhân khẩu"
-              value={overview?.totalResidents ?? 0}
-              suffix="người"
-              prefix={
-                <TeamOutlined style={{ color: '#0284c7', marginRight: 6 }} />
-              }
-              styles={{ content: { color: '#0f294a', fontWeight: 700 } }}
-            />
-            <Text type="secondary" style={{ fontSize: 12, marginTop: 8, display: 'block' }}>
-              Thường trú: {overview?.thuongTruCount ?? 0} | Tạm trú:{' '}
-              {overview?.tamTruCount ?? 0} | Tạm vắng:{' '}
-              {overview?.tamVangCount ?? 0}
-            </Text>
-          </Card>
-        </Col>
-
-        <Col xs={24} sm={12} xl={6}>
-          <Card
-            loading={loading}
-            style={{
-              borderRadius: 12,
-              boxShadow: '0 2px 10px rgba(15, 41, 74, 0.05)',
-              height: '100%',
-            }}
-          >
-            <Statistic
-              title="Đã thu phí bắt buộc"
-              value={formatCurrency(overview?.totalMandatoryCollected ?? 0)}
-              prefix={
-                <CheckCircleOutlined
-                  style={{ color: '#16a34a', marginRight: 6 }}
-                />
-              }
-              styles={{ content: { color: '#16a34a', fontWeight: 700 } }}
-            />
-            <Text
+            <div
               style={{
-                fontSize: 13,
-                color: '#dc2626',
-                marginTop: 8,
-                display: 'block',
-                fontWeight: 500,
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'flex-start',
+                gap: 12,
               }}
             >
-              Còn nợ: {formatCurrency(overview?.totalMandatoryPending ?? 0)}
+              <Statistic
+                title="Tổng căn hộ (30 tầng)"
+                value={Number(overview?.totalApartments ?? 0)}
+                suffix="căn"
+                styles={{ content: { color: '#0F172A', fontWeight: 700 } }}
+              />
+              <div style={iconBoxStyle('#EFF6FF', '#1E3A8A')}>
+                <ApartmentOutlined />
+              </div>
+            </div>
+            <Text
+              type="secondary"
+              style={{ fontSize: 13, marginTop: 10, display: 'block' }}
+            >
+              Tòa chung cư BlueMoon (30 Tầng)
             </Text>
           </Card>
         </Col>
 
-        <Col xs={24} sm={12} xl={6}>
+        <Col xs={24} sm={12} lg={6}>
           <Card
             loading={loading}
-            style={{
-              borderRadius: 12,
-              boxShadow: '0 2px 10px rgba(15, 41, 74, 0.05)',
-              height: '100%',
-            }}
+            className="kpi-card"
+            style={{ borderRadius: 14, height: '100%' }}
           >
-            <Statistic
-              title="Quỹ đóng góp tự nguyện"
-              value={formatCurrency(overview?.totalVoluntaryCollected ?? 0)}
-              prefix={
-                <HeartOutlined style={{ color: '#1e3a8a', marginRight: 6 }} />
-              }
-              styles={{ content: { color: '#1e3a8a', fontWeight: 700 } }}
-            />
-            <Text type="secondary" style={{ fontSize: 13, marginTop: 8, display: 'block' }}>
-              Tổng vận động các đợt quỹ
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'flex-start',
+                gap: 12,
+              }}
+            >
+              <Statistic
+                title="Căn hộ trống"
+                value={Number(overview?.emptyApartments ?? 0)}
+                suffix="căn"
+                styles={{ content: { color: '#059669', fontWeight: 700 } }}
+              />
+              <div style={iconBoxStyle('#ECFDF5', '#059669')}>
+                <CheckCircleOutlined />
+              </div>
+            </div>
+            <Text
+              type="secondary"
+              style={{ fontSize: 13, marginTop: 10, display: 'block' }}
+            >
+              Sẵn sàng bàn giao / cho thuê
+            </Text>
+          </Card>
+        </Col>
+
+        <Col xs={24} sm={12} lg={6}>
+          <Card
+            loading={loading}
+            className="kpi-card"
+            style={{ borderRadius: 14, height: '100%' }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'flex-start',
+                gap: 12,
+              }}
+            >
+              <Statistic
+                title="Số hộ gia đình"
+                value={Number(
+                  overview?.totalHouseholds ??
+                    overview?.totalActiveHouseholds ??
+                    occupiedCount,
+                )}
+                suffix="hộ"
+                styles={{ content: { color: '#2563EB', fontWeight: 700 } }}
+              />
+              <div style={iconBoxStyle('#EFF6FF', '#2563EB')}>
+                <HomeOutlined />
+              </div>
+            </div>
+            <Text
+              type="secondary"
+              style={{ fontSize: 13, marginTop: 10, display: 'block' }}
+            >
+              Chính chủ: {Number(overview?.ownerOccupiedApartments ?? 0)} · Cho
+              thuê: {Number(overview?.rentedApartments ?? 0)}
+            </Text>
+          </Card>
+        </Col>
+
+        <Col xs={24} sm={12} lg={6}>
+          <Card
+            loading={loading}
+            className="kpi-card"
+            style={{ borderRadius: 14, height: '100%' }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'flex-start',
+                gap: 12,
+              }}
+            >
+              <Statistic
+                title="Tổng cư dân đang ở"
+                value={Number(
+                  overview?.totalResidents ??
+                    overview?.totalActiveResidents ??
+                    0,
+                )}
+                suffix="người"
+                styles={{ content: { color: '#1E3A8A', fontWeight: 700 } }}
+              />
+              <div style={iconBoxStyle('#FFF7ED', '#D97706')}>
+                <TeamOutlined />
+              </div>
+            </div>
+            <Text
+              type="secondary"
+              style={{ fontSize: 13, marginTop: 10, display: 'block' }}
+            >
+              Nhân khẩu thực tế tại chung cư
             </Text>
           </Card>
         </Col>
       </Row>
 
-      {/* Hàng 1b: KPI v2.0 (Gửi xe, Thu hộ & Phương tiện) */}
-      <Row gutter={[16, 16]}>
-        <Col xs={24} md={8}>
-          <Card
+      {/* Danh sách căn hộ trống */}
+      <Card
+        title="Danh sách căn hộ trống sẵn sàng bàn giao / cho thuê"
+        extra={
+          <Button
+            type="link"
+            icon={<ArrowRightOutlined />}
+            iconPlacement="end"
+            onClick={() => navigate('/apartments')}
+          >
+            Xem sơ đồ 30 tầng
+          </Button>
+        }
+      >
+        {emptyApartmentsList.length === 0 && !loading ? (
+          <Empty
+            image={Empty.PRESENTED_IMAGE_SIMPLE}
+            description="Hiện tại tất cả căn hộ đều đã có hộ gia đình cư trú"
+          />
+        ) : (
+          <Table<EmptyApartmentRow>
+            rowKey="id"
+            columns={emptyColumns}
+            dataSource={emptyApartmentsList}
             loading={loading}
-            style={{
-              borderRadius: 12,
-              boxShadow: '0 2px 10px rgba(15, 41, 74, 0.05)',
-              height: '100%',
-            }}
-          >
-            <Statistic
-              title="Phí gửi xe đã thu"
-              value={formatCurrency(Number(overview?.totalParkingCollected ?? 0))}
-              prefix={
-                <CarOutlined style={{ color: '#1e3a8a', marginRight: 6 }} />
-              }
-              styles={{ content: { color: '#1e3a8a', fontWeight: 700 } }}
-            />
-            <Text type="secondary" style={{ fontSize: 13, marginTop: 8, display: 'block' }}>
-              Doanh thu bãi xe tháng
-            </Text>
-          </Card>
-        </Col>
-
-        <Col xs={24} md={8}>
-          <Card
-            loading={loading}
-            style={{
-              borderRadius: 12,
-              boxShadow: '0 2px 10px rgba(15, 41, 74, 0.05)',
-              height: '100%',
-            }}
-          >
-            <Statistic
-              title="Thu hộ Điện / Nước / Internet"
-              value={formatCurrency(Number(overview?.totalUtilityCollected ?? 0))}
-              prefix={
-                <ThunderboltOutlined
-                  style={{ color: '#d97706', marginRight: 6 }}
-                />
-              }
-              styles={{ content: { color: '#d97706', fontWeight: 700 } }}
-            />
-            <Text type="secondary" style={{ fontSize: 13, marginTop: 8, display: 'block' }}>
-              Tổng tiền thu hộ đã hoàn thành
-            </Text>
-          </Card>
-        </Col>
-
-        <Col xs={24} md={8}>
-          <Card
-            loading={loading}
-            style={{
-              borderRadius: 12,
-              boxShadow: '0 2px 10px rgba(15, 41, 74, 0.05)',
-              height: '100%',
-            }}
-          >
-            <Statistic
-              title="Phương tiện đang gửi"
-              value={overview?.totalActiveVehicles ?? 0}
-              suffix="xe"
-              prefix={
-                <CarOutlined style={{ color: '#0284c7', marginRight: 6 }} />
-              }
-              styles={{ content: { color: '#0f294a', fontWeight: 700 } }}
-            />
-            <Text type="secondary" style={{ fontSize: 13, marginTop: 8, display: 'block' }}>
-              {overview?.motorbikeCount ?? 0} xe máy · {overview?.carCount ?? 0} ô tô
-            </Text>
-          </Card>
-        </Col>
-      </Row>
-
-      {/* Hàng 2: Bảng tiến độ đợt thu & Tổng hợp quỹ tự nguyện */}
-      <Row gutter={[16, 16]}>
-        <Col xs={24} lg={14}>
-          <Card
-            title="Tiến độ các đợt thu phí gần nhất"
-            style={{
-              borderRadius: 12,
-              boxShadow: '0 2px 10px rgba(15, 41, 74, 0.05)',
-              height: '100%',
-            }}
-          >
-            <Table<CampaignItem>
-              rowKey="id"
-              columns={campaignColumns}
-              dataSource={recentCampaigns}
-              loading={loading}
-              pagination={false}
-              size="middle"
-              scroll={{ x: 560 }}
-            />
-          </Card>
-        </Col>
-
-        <Col xs={24} lg={10}>
-          <Card
-            title="Tổng hợp Quỹ đóng góp tự nguyện"
-            style={{
-              borderRadius: 12,
-              boxShadow: '0 2px 10px rgba(15, 41, 74, 0.05)',
-              height: '100%',
-            }}
-          >
-            <Table<VoluntarySummaryItem>
-              rowKey="id"
-              columns={voluntaryColumns}
-              dataSource={voluntarySummary}
-              loading={loading}
-              pagination={false}
-              size="middle"
-              scroll={{ x: 420 }}
-            />
-          </Card>
-        </Col>
-      </Row>
+            pagination={false}
+            size="middle"
+            scroll={{ x: 760 }}
+          />
+        )}
+      </Card>
     </Space>
   );
 }

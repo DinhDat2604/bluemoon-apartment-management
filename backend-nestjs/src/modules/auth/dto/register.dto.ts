@@ -1,44 +1,56 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import {
-  IsEnum,
   IsNotEmpty,
   IsOptional,
   IsString,
+  Matches,
   MaxLength,
   MinLength,
 } from 'class-validator';
-import { Role } from '../../../../generated/prisma/client';
 
 export class RegisterDto {
-  @ApiProperty({ example: 'staff01', description: 'Tên đăng nhập' })
+  @ApiProperty({ example: 'khachthue01', description: 'Tên đăng nhập' })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString({ message: 'username phải là chuỗi ký tự' })
-  @IsNotEmpty({ message: 'username không được để trống' })
-  @MinLength(3, { message: 'username phải có ít nhất 3 ký tự' })
-  @MaxLength(50, { message: 'username tối đa 50 ký tự' })
+  @IsNotEmpty({ message: 'Tên đăng nhập không được để trống' })
+  @MinLength(3, { message: 'Tên đăng nhập phải có ít nhất 3 ký tự' })
+  @MaxLength(50, { message: 'Tên đăng nhập tối đa 50 ký tự' })
   username: string;
 
-  @ApiProperty({ example: '123456', description: 'Mật khẩu (tối thiểu 6 ký tự)' })
+  @ApiProperty({
+    example: 'Tenant@123',
+    description:
+      'Mật khẩu (tối thiểu 8 ký tự, gồm chữ hoa, chữ thường và chữ số)',
+  })
   @IsString({ message: 'password phải là chuỗi ký tự' })
-  @IsNotEmpty({ message: 'password không được để trống' })
-  @MinLength(6, { message: 'password phải có ít nhất 6 ký tự' })
+  @IsNotEmpty({ message: 'Mật khẩu không được để trống' })
+  @Matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/, {
+    message:
+      'Mật khẩu phải có ít nhất 8 ký tự, gồm ít nhất 1 chữ hoa, 1 chữ thường và 1 chữ số',
+  })
   password: string;
 
-  @ApiProperty({ example: 'Nguyễn Văn B', description: 'Họ và tên cán bộ BQT' })
+  @ApiProperty({
+    example: 'Nguyễn Văn Khách',
+    description: 'Họ và tên người đăng ký',
+  })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString({ message: 'fullName phải là chuỗi ký tự' })
-  @IsNotEmpty({ message: 'fullName không được để trống' })
+  @IsNotEmpty({ message: 'Họ và tên không được để trống' })
   fullName: string;
 
-  @ApiProperty({ example: '0912345678', description: 'Số điện thoại liên hệ' })
-  @IsString({ message: 'phone phải là chuỗi ký tự' })
-  @IsNotEmpty({ message: 'phone không được để trống' })
-  phone: string;
-
   @ApiPropertyOptional({
-    enum: Role,
-    default: Role.STAFF_BQT,
-    description: 'Vai trò trong Ban quản trị',
+    example: '0912345678',
+    description: 'Số điện thoại liên hệ (10–11 chữ số, tùy chọn)',
   })
   @IsOptional()
-  @IsEnum(Role, { message: 'role phải là ADMIN_BQT hoặc STAFF_BQT' })
-  role?: Role;
+  @Transform(({ value }) => {
+    if (value === '' || value === null) return undefined;
+    return typeof value === 'string' ? value.trim() : value;
+  })
+  @Matches(/^0\d{9,10}$/, {
+    message: 'Số điện thoại phải gồm 10–11 chữ số và bắt đầu bằng số 0',
+  })
+  phone?: string;
 }

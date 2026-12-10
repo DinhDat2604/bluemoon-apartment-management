@@ -1,168 +1,318 @@
 import {
-  CheckCircleOutlined,
   DeleteOutlined,
   EditOutlined,
-  ExclamationCircleOutlined,
-  EyeOutlined,
+  HomeOutlined,
+  KeyOutlined,
   PlusOutlined,
+  TeamOutlined,
+  UserAddOutlined,
 } from '@ant-design/icons';
 import {
-  Alert,
   Badge,
   Button,
   Card,
+  Col,
+  DatePicker,
   Descriptions,
   Drawer,
   Form,
   Input,
-  InputNumber,
   Modal,
   Popconfirm,
+  Row,
   Select,
   Space,
   Spin,
+  Statistic,
+  Switch,
   Table,
-  Tabs,
   Tag,
   Typography,
   message,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import { useCallback, useEffect, useState } from 'react';
+import dayjs from 'dayjs';
+import type { Dayjs } from 'dayjs';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { apartmentsApi } from '../api/apartmentsApi';
 import { householdsApi } from '../api/householdsApi';
-import { vehiclesApi } from '../api/vehiclesApi';
+import { residentsApi } from '../api/residentsApi';
+import { useAuth } from '../context/AuthContext';
 import type {
+  Apartment,
   CreateHouseholdPayload,
+  CreateResidentPayload,
+  Household,
   HouseholdDetail,
-  HouseholdItem,
-  HouseholdVehiclesResponse,
-  PaymentHistoryItem,
-  ResidentItem,
-  ResidentStatus,
-  VehicleItem,
+  HouseholdResidentItem,
+  HouseholdType,
+  ResidenceType,
+  UpdateHouseholdPayload,
 } from '../types/api';
-import {
-  FEE_TYPE_META,
-  formatCurrency,
-  formatDate,
-  formatDateTime,
-} from '../utils/format';
+import { formatDate } from '../utils/format';
 
-const { Text } = Typography;
+const { Title, Text } = Typography;
 
-const FLOOR_OPTIONS = Array.from({ length: 30 }, (_, idx) => ({
-  value: idx + 1,
-  label: `Tầng ${idx + 1}`,
-}));
+interface HouseholdFormValues {
+  apartmentId: number;
+  householdCode: string;
+  headName: string;
+  headCccd?: string;
+  phone: string;
+  headPermanentAddress?: string;
+  headDob?: Dayjs | null;
+  headGender?: string;
+  type: HouseholdType;
+  moveInDate: Dayjs;
+  isActive?: boolean;
+}
 
-const RESIDENT_STATUS_META: Record<
-  ResidentStatus,
-  { label: string; color: string }
-> = {
-  THUONG_TRU: { label: 'Thường trú', color: 'green' },
-  TAM_TRU: { label: 'Tạm trú', color: 'blue' },
-  TAM_VANG: { label: 'Tạm vắng', color: 'orange' },
-  CHUYEN_DI: { label: 'Chuyển đi', color: 'default' },
-};
+interface MemberFormValues {
+  fullName: string;
+  dob?: Dayjs | null;
+  gender?: string;
+  cccd: string;
+  phone?: string;
+  backupPhone?: string;
+  permanentAddress: string;
+  relationship: string;
+  residenceType: ResidenceType;
+  startDate: Dayjs;
+  isHead: boolean;
+}
 
 export function HouseholdsPage() {
-  const [loading, setLoading] = useState(false);
-  const [items, setItems] = useState<HouseholdItem[]>([]);
+  const [searchParams] = useSearchParams();
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'ADMIN_BQT';
+
+  const [loading, setLoading] = useState(true);
+  const [items, setItems] = useState<Household[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
-  const [keyword, setKeyword] = useState('');
-  const [floor, setFloor] = useState<number | undefined>(undefined);
 
-  // Modal state
+  // Thống kê nhanh
+  const [totalHouseholds, setTotalHouseholds] = useState(0);
+  const [ownerCount, setOwnerCount] = useState(0);
+  const [renterCount, setRenterCount] = useState(0);
+
+  // Bộ lọc
+  const [searchInput, setSearchInput] = useState('');
+  const [keyword, setKeyword] = useState('');
+  const [typeFilter, setTypeFilter] = useState<HouseholdType | undefined>(
+    undefined,
+  );
+  const [floorFilter, setFloorFilter] = useState<number | undefined>(undefined);
+  const debounceRef = useRef<number | null>(null);
+  const [refreshTick, setRefreshTick] = useState(0);
+
+  // Danh sách căn hộ (để chọn căn hộ trống khi lập hộ hoặc đổi căn hộ)
+  const [apartments, setApartments] = useState<Apartment[]>([]);
+
+  // Modal Lập / Sửa hộ gia đình
   const [modalOpen, setModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [editingHousehold, setEditingHousehold] =
-    useState<HouseholdItem | null>(null);
-  const [form] = Form.useForm<CreateHouseholdPayload>();
+  const [editingHousehold, setEditingHousehold] = useState<Household | null>(
+    null,
+  );
+  const [form] = Form.useForm<HouseholdFormValues>();
 
-  // Drawer detail state
+  // Drawer Xem thành viên trong hộ
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerLoading, setDrawerLoading] = useState(false);
-  const [detail, setDetail] = useState<HouseholdDetail | null>(null);
-  const [paymentHistory, setPaymentHistory] = useState<PaymentHistoryItem[]>(
-    [],
-  );
-  const [householdVehicles, setHouseholdVehicles] =
-    useState<HouseholdVehiclesResponse | null>(null);
+  const [selectedHousehold, setSelectedHousehold] =
+    useState<HouseholdDetail | null>(null);
 
-  const fetchHouseholds = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await householdsApi.getHouseholds({
+  // Modal Thêm nhanh thành viên vào hộ (mở từ Drawer)
+  const [memberModalOpen, setMemberModalOpen] = useState(false);
+  const [memberSubmitting, setMemberSubmitting] = useState(false);
+  const [memberForm] = Form.useForm<MemberFormValues>();
+
+  const queryAptIdParam = searchParams.get('apartmentId');
+  const queryInitHandledRef = useRef(false);
+
+  useEffect(() => {
+    let isMounted = true;
+    householdsApi
+      .getHouseholds({
         page,
         limit,
         keyword: keyword.trim() || undefined,
-        floor,
+        type: typeFilter,
+        floor: floorFilter,
+      })
+      .then((res) => {
+        if (!isMounted) return;
+        setItems(res.items);
+        setTotal(res.meta.total);
+        setTotalHouseholds(res.totalHouseholds);
+        setOwnerCount(res.ownerCount);
+        setRenterCount(res.renterCount);
+      })
+      .catch(() => {
+        // Lỗi đã hiển thị qua axiosClient interceptor
+      })
+      .finally(() => {
+        if (isMounted) setLoading(false);
       });
-      setItems(res.items);
-      setTotal(res.meta.total);
-    } catch {
-      // Lỗi đã được hiển thị qua axiosClient interceptor
-    } finally {
-      setLoading(false);
-    }
-  }, [page, limit, keyword, floor]);
+
+    return () => {
+      isMounted = false;
+    };
+  }, [page, limit, keyword, typeFilter, floorFilter, refreshTick]);
 
   useEffect(() => {
-    fetchHouseholds();
-  }, [fetchHouseholds]);
+    let isMounted = true;
+    apartmentsApi
+      .getApartments({ page: 1, limit: 100 })
+      .then((res) => {
+        if (!isMounted) return;
+        setApartments(res.items);
 
-  const handleSearch = (value: string) => {
-    setKeyword(value);
-    setPage(1);
+        // Nếu điều hướng từ nút "Lập hộ gia đình" kèm ?apartmentId=
+        if (queryAptIdParam && !queryInitHandledRef.current) {
+          queryInitHandledRef.current = true;
+          const aptId = Number(queryAptIdParam);
+          const apt = res.items.find((a) => a.id === aptId);
+          if (apt && apt.status === 'TRONG') {
+            setEditingHousehold(null);
+            form.resetFields();
+            form.setFieldsValue({
+              apartmentId: apt.id,
+              householdCode: `HH-${apt.apartmentCode.replace(/^P/i, '')}`,
+              type: 'CHINH_CHU',
+              moveInDate: dayjs(),
+            });
+            setModalOpen(true);
+          }
+        }
+      })
+      .catch(() => {
+        // Bỏ qua
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [queryAptIdParam, form, refreshTick]);
+
+  useEffect(() => {
+    return () => {
+      if (debounceRef.current !== null) {
+        window.clearTimeout(debounceRef.current);
+      }
+    };
+  }, []);
+
+  const triggerReload = () => {
+    setLoading(true);
+    setRefreshTick((t) => t + 1);
   };
 
-  const handleFloorChange = (value: number | undefined) => {
-    setFloor(value);
+  const handleSearchChange = (val: string) => {
+    setSearchInput(val);
+    if (debounceRef.current !== null) {
+      window.clearTimeout(debounceRef.current);
+    }
+    debounceRef.current = window.setTimeout(() => {
+      setLoading(true);
+      setKeyword(val);
+      setPage(1);
+    }, 300);
+  };
+
+  const handleSearchImmediate = (val: string) => {
+    if (debounceRef.current !== null) {
+      window.clearTimeout(debounceRef.current);
+    }
+    setSearchInput(val);
+    setLoading(true);
+    setKeyword(val);
     setPage(1);
   };
 
   const openCreateModal = () => {
     setEditingHousehold(null);
     form.resetFields();
-    setModalOpen(true);
-  };
-
-  const openEditModal = (record: HouseholdItem) => {
-    setEditingHousehold(record);
     form.setFieldsValue({
-      apartmentCode: record.apartmentCode,
-      floor: record.floor,
-      areaM2: Number(record.areaM2),
-      ownerName: record.ownerName,
-      phone: record.phone,
+      type: 'CHINH_CHU',
+      moveInDate: dayjs(),
     });
     setModalOpen(true);
   };
 
-  const handleModalSubmit = async (values: CreateHouseholdPayload) => {
+  const openEditModal = (record: Household) => {
+    setEditingHousehold(record);
+    form.resetFields();
+    form.setFieldsValue({
+      apartmentId: record.apartmentId,
+      householdCode: record.householdCode,
+      headName: record.headName,
+      phone: record.phone,
+      type: record.type,
+      moveInDate: dayjs(record.moveInDate),
+      isActive: record.isActive,
+    });
+    setModalOpen(true);
+  };
+
+  const handleApartmentSelect = (apartmentId: number) => {
+    if (editingHousehold) return;
+    const apt = apartments.find((a) => a.id === apartmentId);
+    if (apt) {
+      const currentCode = form.getFieldValue('householdCode');
+      if (!currentCode || /^HH-/i.test(currentCode)) {
+        form.setFieldValue(
+          'householdCode',
+          `HH-${apt.apartmentCode.replace(/^P/i, '')}`,
+        );
+      }
+    }
+  };
+
+  const handleSubmitHousehold = async (values: HouseholdFormValues) => {
     setSubmitting(true);
     try {
-      const payload: CreateHouseholdPayload = {
-        apartmentCode: values.apartmentCode.trim(),
-        floor: Number(values.floor),
-        areaM2: Number(values.areaM2),
-        ownerName: values.ownerName.trim(),
-        phone: values.phone.trim(),
-      };
-
       if (editingHousehold) {
+        const payload: UpdateHouseholdPayload = {
+          householdCode: values.householdCode.trim().toUpperCase(),
+          apartmentId: values.apartmentId,
+          headName: values.headName.trim(),
+          phone: values.phone.trim(),
+          type: values.type,
+          moveInDate: values.moveInDate.format('YYYY-MM-DD'),
+          isActive: values.isActive,
+        };
         await householdsApi.updateHousehold(editingHousehold.id, payload);
-        message.success('Cập nhật hộ gia đình thành công!');
+        message.success('Cập nhật thông tin hộ gia đình thành công!');
       } else {
+        const payload: CreateHouseholdPayload = {
+          householdCode: values.householdCode.trim().toUpperCase(),
+          apartmentId: values.apartmentId,
+          headName: values.headName.trim(),
+          phone: values.phone.trim(),
+          type: values.type,
+          moveInDate: values.moveInDate.format('YYYY-MM-DD'),
+          headCccd: values.headCccd?.trim(),
+          headPermanentAddress: values.headPermanentAddress?.trim(),
+          headDob: values.headDob
+            ? values.headDob.format('YYYY-MM-DD')
+            : undefined,
+          headGender: values.headGender,
+          headResidenceType:
+            values.type === 'THUE_NHA' ? 'TAM_TRU' : 'THUONG_TRU',
+        };
         await householdsApi.createHousehold(payload);
-        message.success('Thêm hộ gia đình mới thành công!');
+        message.success(
+          'Lập hộ gia đình mới thành công và đã đồng bộ trạng thái căn hộ!',
+        );
       }
 
       setModalOpen(false);
       form.resetFields();
-      await fetchHouseholds();
+      triggerReload();
     } catch {
       // Lỗi đã được hiển thị qua axiosClient interceptor
     } finally {
@@ -170,281 +320,351 @@ export function HouseholdsPage() {
     }
   };
 
-  const handleDelete = async (id: number) => {
+  const handleDeleteHousehold = async (id: number) => {
     try {
       await householdsApi.deleteHousehold(id);
-      message.success('Xóa hộ gia đình thành công!');
+      message.success('Đã xóa hộ gia đình và trả căn hộ về trạng thái Trống!');
       if (items.length === 1 && page > 1) {
         setPage(page - 1);
-      } else {
-        await fetchHouseholds();
       }
+      triggerReload();
     } catch {
-      // Lỗi đã được hiển thị qua axiosClient interceptor
+      // Lỗi đã hiển thị qua interceptor
     }
   };
 
-  const openDetailDrawer = async (id: number) => {
+  const openMembersDrawer = async (householdId: number) => {
     setDrawerOpen(true);
     setDrawerLoading(true);
-    setDetail(null);
-    setPaymentHistory([]);
-    setHouseholdVehicles(null);
+    setSelectedHousehold(null);
     try {
-      const [detailRes, historyRes, vehiclesRes] = await Promise.all([
-        householdsApi.getHouseholdDetail(id),
-        householdsApi.getHouseholdPaymentHistory(id),
-        vehiclesApi.getHouseholdVehicles(id),
-      ]);
-      setDetail(detailRes);
-      setPaymentHistory(historyRes);
-      setHouseholdVehicles(vehiclesRes);
+      const detail = await householdsApi.getHouseholdDetail(householdId);
+      setSelectedHousehold(detail);
     } catch {
-      // Lỗi đã được hiển thị qua axiosClient interceptor
+      // Lỗi đã hiển thị qua interceptor
     } finally {
       setDrawerLoading(false);
     }
   };
 
-  const columns: ColumnsType<HouseholdItem> = [
+  const openAddMemberModal = () => {
+    if (!selectedHousehold) return;
+    memberForm.resetFields();
+    memberForm.setFieldsValue({
+      relationship:
+        selectedHousehold.type === 'THUE_NHA' ? 'Người thuê' : 'Thành viên',
+      residenceType:
+        selectedHousehold.type === 'THUE_NHA' ? 'TAM_TRU' : 'THUONG_TRU',
+      startDate: dayjs(),
+      isHead: false,
+      permanentAddress: `${selectedHousehold.apartment.apartmentCode} Chung cư BlueMoon`,
+    });
+    setMemberModalOpen(true);
+  };
+
+  const handleAddMemberSubmit = async (values: MemberFormValues) => {
+    if (!selectedHousehold) return;
+    setMemberSubmitting(true);
+    try {
+      const payload: CreateResidentPayload = {
+        householdId: selectedHousehold.id,
+        fullName: values.fullName.trim(),
+        dob: values.dob ? values.dob.format('YYYY-MM-DD') : null,
+        gender: values.gender || null,
+        cccd: values.cccd.trim(),
+        phone: values.phone?.trim() || null,
+        backupPhone: values.backupPhone?.trim() || null,
+        permanentAddress: values.permanentAddress.trim(),
+        relationship: values.relationship.trim() || 'Thành viên',
+        residenceType: values.residenceType,
+        startDate: values.startDate.format('YYYY-MM-DD'),
+        isHead: values.isHead,
+        isActive: true,
+      };
+      await residentsApi.createResident(payload);
+      message.success('Thêm thành viên mới vào hộ thành công!');
+      setMemberModalOpen(false);
+      memberForm.resetFields();
+      await openMembersDrawer(selectedHousehold.id);
+      triggerReload();
+    } catch {
+      // Lỗi đã hiển thị qua interceptor
+    } finally {
+      setMemberSubmitting(false);
+    }
+  };
+
+  const selectableApartments = useMemo(() => {
+    return apartments
+      .filter(
+        (apt) =>
+          apt.status === 'TRONG' ||
+          (editingHousehold && apt.id === editingHousehold.apartmentId),
+      )
+      .map((apt) => ({
+        value: apt.id,
+        label: `${apt.apartmentCode} — Tầng ${apt.floor} (${Number(apt.area)} m²)`,
+        searchText: `${apt.apartmentCode} tang ${apt.floor}`.toLowerCase(),
+      }));
+  }, [apartments, editingHousehold]);
+
+  const floorOptions = useMemo(
+    () =>
+      Array.from({ length: 30 }, (_, i) => ({
+        value: i + 1,
+        label: `Tầng ${i + 1}`,
+      })),
+    [],
+  );
+
+  const columns: ColumnsType<Household> = [
     {
-      title: 'Mã căn hộ',
-      dataIndex: 'apartmentCode',
-      key: 'apartmentCode',
-      width: 130,
+      title: 'Mã hộ',
+      dataIndex: 'householdCode',
+      key: 'householdCode',
+      width: 120,
       render: (code: string, record) => (
-        <Button
-          type="link"
-          style={{ padding: 0, fontWeight: 700, color: '#1e3a8a' }}
-          onClick={() => openDetailDrawer(record.id)}
-        >
-          {code}
-        </Button>
+        <Space orientation="vertical" size={0}>
+          <Text strong className="tabular-nums" style={{ color: '#1E3A8A' }}>
+            {code}
+          </Text>
+          {!record.isActive && <Tag color="default">Đã kết thúc</Tag>}
+        </Space>
       ),
     },
     {
-      title: 'Tầng',
-      dataIndex: 'floor',
-      key: 'floor',
-      width: 100,
-      render: (f: number) => `Tầng ${f}`,
-    },
-    {
-      title: 'Diện tích (m²)',
-      dataIndex: 'areaM2',
-      key: 'areaM2',
-      width: 140,
-      align: 'right',
-      render: (area: number | string) => `${Number(area)} m²`,
+      title: 'Căn hộ (Tầng & Diện tích)',
+      key: 'apartment',
+      width: 210,
+      render: (_, record) => (
+        <div>
+          <Text strong className="tabular-nums" style={{ color: '#0F172A' }}>
+            {record.apartment.apartmentCode}
+          </Text>
+          <div>
+            <Text type="secondary" style={{ fontSize: 12 }} className="tabular-nums">
+              Tầng {record.apartment.floor} · {Number(record.apartment.area)} m²
+            </Text>
+          </div>
+        </div>
+      ),
     },
     {
       title: 'Chủ hộ',
-      dataIndex: 'ownerName',
-      key: 'ownerName',
+      dataIndex: 'headName',
+      key: 'headName',
+      width: 190,
       render: (name: string) => <Text strong>{name}</Text>,
     },
     {
       title: 'Số điện thoại',
       dataIndex: 'phone',
       key: 'phone',
-      width: 140,
+      width: 135,
+      render: (phone: string) => (
+        <Text className="tabular-nums">{phone}</Text>
+      ),
+    },
+    {
+      title: 'Hình thức ở',
+      dataIndex: 'type',
+      key: 'type',
+      width: 130,
+      align: 'center',
+      render: (type: HouseholdType) =>
+        type === 'CHINH_CHU' ? (
+          <Tag color="blue">Chính chủ</Tag>
+        ) : (
+          <Tag color="orange">Thuê nhà</Tag>
+        ),
     },
     {
       title: 'Số nhân khẩu',
-      key: 'residentsCount',
-      width: 150,
+      dataIndex: 'activeResidentsCount',
+      key: 'activeResidentsCount',
+      width: 120,
       align: 'center',
-      render: (_, record) => (
-        <Space size={6}>
-          <Badge
-            count={record._count?.residents ?? 0}
-            showZero
-            color="#1e3a8a"
-          />
-          <Text type="secondary">người</Text>
-        </Space>
+      render: (count: number) => (
+        <Badge
+          count={`${count} người`}
+          style={{
+            backgroundColor: count > 0 ? '#EFF6FF' : '#F1F5F9',
+            color: count > 0 ? '#1E3A8A' : '#64748B',
+            fontWeight: 600,
+          }}
+        />
+      ),
+    },
+    {
+      title: 'Ngày chuyển đến',
+      dataIndex: 'moveInDate',
+      key: 'moveInDate',
+      width: 135,
+      align: 'center',
+      render: (date: string) => (
+        <Text className="tabular-nums">{formatDate(date)}</Text>
       ),
     },
     {
       title: 'Thao tác',
       key: 'actions',
-      width: 220,
+      width: 245,
       align: 'right',
+      fixed: 'right',
       render: (_, record) => (
-        <Space size={4}>
+        <Space size={6}>
           <Button
             size="small"
-            icon={<EyeOutlined />}
-            onClick={() => openDetailDrawer(record.id)}
+            type="primary"
+            ghost
+            icon={<TeamOutlined />}
+            onClick={() => openMembersDrawer(record.id)}
           >
-            Chi tiết
+            Xem thành viên
           </Button>
           <Button
             size="small"
             icon={<EditOutlined />}
             onClick={() => openEditModal(record)}
-          >
-            Sửa
-          </Button>
-          <Popconfirm
-            title="Xóa hộ gia đình này?"
-            description="Thao tác này không thể hoàn tác."
-            okText="Xóa"
-            cancelText="Hủy"
-            okButtonProps={{ danger: true }}
-            onConfirm={() => handleDelete(record.id)}
-          >
-            <Button size="small" danger icon={<DeleteOutlined />}>
-              Xóa
-            </Button>
-          </Popconfirm>
+          />
+          {isAdmin && (
+            <Popconfirm
+              title={`Xóa hộ gia đình ${record.householdCode}?`}
+              description="Sẽ xóa thành viên thuộc hộ (nếu không còn hóa đơn nợ) và trả căn hộ về Trống."
+              okText="Xóa"
+              cancelText="Hủy"
+              okButtonProps={{ danger: true }}
+              onConfirm={() => handleDeleteHousehold(record.id)}
+            >
+              <Button size="small" danger icon={<DeleteOutlined />} />
+            </Popconfirm>
+          )}
         </Space>
       ),
     },
   ];
 
-  const residentColumns: ColumnsType<ResidentItem> = [
+  const memberColumns: ColumnsType<HouseholdResidentItem> = [
     {
-      title: 'Họ tên',
+      title: 'Họ và tên',
       dataIndex: 'fullName',
       key: 'fullName',
-      render: (name: string) => <Text strong>{name}</Text>,
+      render: (name: string, r) => (
+        <Space size={6}>
+          <Text strong>{name}</Text>
+          {r.isHead && <Tag color="blue">Chủ hộ</Tag>}
+          {!r.isActive && <Tag color="default">Đã chuyển đi</Tag>}
+        </Space>
+      ),
     },
     {
-      title: 'Ngày sinh',
-      dataIndex: 'dob',
-      key: 'dob',
-      width: 115,
-      render: (dob: string) => formatDate(dob),
+      title: 'Quan hệ',
+      dataIndex: 'relationship',
+      key: 'relationship',
+      width: 110,
     },
     {
       title: 'CCCD',
       dataIndex: 'cccd',
       key: 'cccd',
       width: 130,
-      render: (cccd: string | null) => cccd || <Text type="secondary">—</Text>,
+      render: (cccd: string) => <Text className="tabular-nums">{cccd}</Text>,
     },
     {
-      title: 'Quan hệ',
-      dataIndex: 'relationship',
-      key: 'relationship',
-      width: 100,
-    },
-    {
-      title: 'Trạng thái',
-      dataIndex: 'status',
-      key: 'status',
-      width: 120,
-      render: (status: ResidentStatus) => {
-        const meta = RESIDENT_STATUS_META[status];
-        return <Tag color={meta.color}>{meta.label}</Tag>;
-      },
-    },
-  ];
-
-  const paymentColumns: ColumnsType<PaymentHistoryItem> = [
-    {
-      title: 'Tên khoản thu',
-      key: 'title',
-      render: (_, record) => <Text strong>{record.campaign?.title}</Text>,
-    },
-    {
-      title: 'Loại phí',
-      key: 'feeType',
-      width: 125,
-      render: (_, record) => {
-        const meta = FEE_TYPE_META[record.campaign.feeType];
-        return <Tag color={meta.color}>{meta.label}</Tag>;
-      },
-    },
-    {
-      title: 'Số tiền đã nộp',
-      dataIndex: 'amountPaid',
-      key: 'amountPaid',
-      align: 'right',
-      width: 130,
-      render: (amount: number | string) => (
-        <Text strong style={{ color: '#16a34a' }}>
-          {formatCurrency(amount)}
-        </Text>
-      ),
-    },
-    {
-      title: 'Ngày nộp',
-      dataIndex: 'paidAt',
-      key: 'paidAt',
-      width: 135,
-      render: (paidAt: string | null) => formatDateTime(paidAt),
-    },
-    {
-      title: 'Người thu',
-      key: 'collector',
-      width: 130,
-      render: (_, record) => record.collector?.fullName ?? '—',
-    },
-  ];
-
-  const vehicleColumns: ColumnsType<VehicleItem> = [
-    {
-      title: 'Biển số xe',
-      dataIndex: 'licensePlate',
-      key: 'licensePlate',
-      width: 140,
-      render: (plate: string) => (
-        <Tag color="blue" style={{ fontWeight: 700 }}>
-          {plate}
-        </Tag>
-      ),
-    },
-    {
-      title: 'Loại xe',
-      dataIndex: 'vehicleType',
-      key: 'vehicleType',
-      width: 105,
-      render: (type: VehicleItem['vehicleType']) =>
-        type === 'XE_MAY' ? (
-          <Tag color="blue">Xe máy</Tag>
+      title: 'Cư trú',
+      dataIndex: 'residenceType',
+      key: 'residenceType',
+      width: 110,
+      render: (t: ResidenceType) =>
+        t === 'THUONG_TRU' ? (
+          <Tag color="blue">Thường trú</Tag>
         ) : (
-          <Tag color="purple">Ô tô</Tag>
+          <Tag color="orange">Tạm trú</Tag>
         ),
     },
     {
-      title: 'Hãng xe',
-      dataIndex: 'brand',
-      key: 'brand',
-      render: (brand: string | null) => brand || '—',
-    },
-    {
-      title: 'Phí tháng',
-      dataIndex: 'monthlyFee',
-      key: 'monthlyFee',
-      align: 'right',
-      width: 130,
-      render: (fee: number) => (
-        <Text strong style={{ color: '#16a34a' }}>
-          {formatCurrency(Number(fee))}
-        </Text>
+      title: 'SĐT',
+      dataIndex: 'phone',
+      key: 'phone',
+      width: 115,
+      render: (p: string | null) => (
+        <Text className="tabular-nums">{p || '—'}</Text>
       ),
     },
     {
-      title: 'Trạng thái',
-      dataIndex: 'isActive',
-      key: 'isActive',
-      align: 'center',
+      title: 'Ngày vào ở',
+      dataIndex: 'startDate',
+      key: 'startDate',
       width: 105,
-      render: (active: boolean) =>
-        active ? <Tag color="green">Đang gửi</Tag> : <Tag>Đã ngừng</Tag>,
+      render: (d: string) => formatDate(d),
     },
   ];
 
+  const iconBoxStyle = (bg: string, color: string) => ({
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    backgroundColor: bg,
+    color,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    fontSize: 19,
+    flexShrink: 0,
+  });
+
   return (
-    <Space orientation="vertical" size={16} style={{ width: '100%' }}>
-      <Card
-        style={{
-          borderRadius: 12,
-          boxShadow: '0 2px 10px rgba(15, 41, 74, 0.05)',
-        }}
-      >
+    <Space orientation="vertical" size={18} style={{ width: '100%' }}>
+      {/* 3 Thẻ thống kê nhanh Hộ gia đình */}
+      <Row gutter={[16, 16]}>
+        <Col xs={24} md={8}>
+          <Card styles={{ body: { padding: '16px 20px' } }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+              <div style={iconBoxStyle('#EFF6FF', '#1E3A8A')}>
+                <HomeOutlined />
+              </div>
+              <Statistic
+                title="Hộ gia đình đang cư trú"
+                value={totalHouseholds}
+                suffix="hộ"
+                styles={{ content: { fontWeight: 700, color: '#0F172A' } }}
+              />
+            </div>
+          </Card>
+        </Col>
+        <Col xs={24} md={8}>
+          <Card styles={{ body: { padding: '16px 20px' } }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+              <div style={iconBoxStyle('#EFF6FF', '#2563EB')}>
+                <TeamOutlined />
+              </div>
+              <Statistic
+                title="Hộ chính chủ"
+                value={ownerCount}
+                suffix="hộ"
+                styles={{ content: { fontWeight: 700, color: '#2563EB' } }}
+              />
+            </div>
+          </Card>
+        </Col>
+        <Col xs={24} md={8}>
+          <Card styles={{ body: { padding: '16px 20px' } }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+              <div style={iconBoxStyle('#FFF7ED', '#D97706')}>
+                <KeyOutlined />
+              </div>
+              <Statistic
+                title="Hộ thuê nhà"
+                value={renterCount}
+                suffix="hộ"
+                styles={{ content: { fontWeight: 700, color: '#D97706' } }}
+              />
+            </div>
+          </Card>
+        </Col>
+      </Row>
+
+      <Card title="Danh sách Hộ gia đình Chung cư BlueMoon">
         <div
           style={{
             display: 'flex',
@@ -459,22 +679,40 @@ export function HouseholdsPage() {
             <Input.Search
               allowClear
               enterButton
-              placeholder="Tìm theo mã căn hộ hoặc tên chủ hộ..."
-              style={{ width: 320 }}
-              onSearch={handleSearch}
-              onChange={(e) => {
-                if (!e.target.value) {
-                  handleSearch('');
-                }
+              placeholder="Tìm mã hộ, mã căn hộ, tên chủ hộ, SĐT..."
+              style={{ width: 310 }}
+              value={searchInput}
+              onChange={(e) => handleSearchChange(e.target.value)}
+              onSearch={handleSearchImmediate}
+            />
+
+            <Select<HouseholdType | undefined>
+              allowClear
+              placeholder="Loại hộ"
+              style={{ width: 150 }}
+              value={typeFilter}
+              options={[
+                { value: 'CHINH_CHU', label: 'Chính chủ' },
+                { value: 'THUE_NHA', label: 'Thuê nhà' },
+              ]}
+              onChange={(val) => {
+                setLoading(true);
+                setTypeFilter(val);
+                setPage(1);
               }}
             />
-            <Select
+
+            <Select<number | undefined>
               allowClear
               placeholder="Lọc theo tầng"
-              style={{ width: 160 }}
-              options={FLOOR_OPTIONS}
-              value={floor}
-              onChange={handleFloorChange}
+              style={{ width: 140 }}
+              value={floorFilter}
+              options={floorOptions}
+              onChange={(val) => {
+                setLoading(true);
+                setFloorFilter(val);
+                setPage(1);
+              }}
             />
           </Space>
 
@@ -483,272 +721,437 @@ export function HouseholdsPage() {
             icon={<PlusOutlined />}
             onClick={openCreateModal}
           >
-            Thêm hộ gia đình
+            + Lập hộ gia đình mới
           </Button>
         </div>
 
-        <Table<HouseholdItem>
+        <Table<Household>
           rowKey="id"
+          loading={loading}
           columns={columns}
           dataSource={items}
-          loading={loading}
-          scroll={{ x: 900 }}
+          scroll={{ x: 1200 }}
           pagination={{
             current: page,
             pageSize: limit,
             total,
             showSizeChanger: true,
             showTotal: (t) => `Tổng ${t} hộ gia đình`,
-            onChange: (nextPage, nextPageSize) => {
+            onChange: (nextPage, nextSize) => {
+              setLoading(true);
               setPage(nextPage);
-              setLimit(nextPageSize);
+              setLimit(nextSize);
             },
           }}
         />
       </Card>
 
-      {/* Modal Thêm mới / Cập nhật */}
+      {/* Modal Lập / Chỉnh sửa Hộ gia đình */}
       <Modal
         title={
           editingHousehold
-            ? `Cập nhật căn hộ ${editingHousehold.apartmentCode}`
-            : 'Thêm hộ gia đình mới'
+            ? `Cập nhật Hộ gia đình ${editingHousehold.householdCode}`
+            : 'Lập Hộ gia đình mới'
         }
         open={modalOpen}
         onCancel={() => setModalOpen(false)}
         onOk={() => form.submit()}
-        okText={editingHousehold ? 'Lưu cập nhật' : 'Thêm mới'}
+        okText={editingHousehold ? 'Lưu thay đổi' : 'Lập hộ gia đình'}
         cancelText="Hủy"
         confirmLoading={submitting}
+        width={640}
         destroyOnHidden
       >
-        <Form<CreateHouseholdPayload>
+        <Form<HouseholdFormValues>
           form={form}
           layout="vertical"
-          onFinish={handleModalSubmit}
+          onFinish={handleSubmitHousehold}
           requiredMark={false}
           style={{ marginTop: 12 }}
         >
-          <Form.Item
-            label="Mã căn hộ"
-            name="apartmentCode"
-            rules={[
-              { required: true, message: 'Vui lòng nhập mã căn hộ' },
-              { whitespace: true, message: 'Mã căn hộ không được để trống' },
-            ]}
-          >
-            <Input placeholder="Ví dụ: P1002" />
-          </Form.Item>
+          <Row gutter={12}>
+            <Col span={14}>
+              <Form.Item
+                label="Chọn căn hộ trống (TRONG)"
+                name="apartmentId"
+                rules={[{ required: true, message: 'Vui lòng chọn căn hộ' }]}
+              >
+                <Select
+                  showSearch
+                  placeholder="Chọn căn hộ còn trống..."
+                  options={selectableApartments}
+                  filterOption={(input, option) =>
+                    (option?.searchText ?? '').includes(
+                      input.trim().toLowerCase(),
+                    )
+                  }
+                  onChange={handleApartmentSelect}
+                />
+              </Form.Item>
+            </Col>
+            <Col span={10}>
+              <Form.Item
+                label="Mã hộ gia đình"
+                name="householdCode"
+                rules={[
+                  { required: true, message: 'Vui lòng nhập mã hộ' },
+                ]}
+              >
+                <Input placeholder="VD: HH-0501" />
+              </Form.Item>
+            </Col>
+          </Row>
 
-          <Space size={16} style={{ display: 'flex' }}>
+          <Row gutter={12}>
+            <Col span={12}>
+              <Form.Item
+                label="Tên chủ hộ"
+                name="headName"
+                rules={[
+                  { required: true, message: 'Vui lòng nhập tên chủ hộ' },
+                ]}
+              >
+                <Input placeholder="VD: Nguyễn Văn Hùng" />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item
+                label="Số điện thoại liên hệ"
+                name="phone"
+                rules={[
+                  { required: true, message: 'Vui lòng nhập SĐT' },
+                  {
+                    pattern: /^0\d{9,10}$/,
+                    message: 'SĐT gồm 10–11 chữ số bắt đầu bằng 0',
+                  },
+                ]}
+              >
+                <Input placeholder="VD: 0912001101" />
+              </Form.Item>
+            </Col>
+          </Row>
+
+          <Row gutter={12}>
+            <Col span={12}>
+              <Form.Item
+                label="Loại hộ"
+                name="type"
+                rules={[{ required: true, message: 'Vui lòng chọn loại hộ' }]}
+              >
+                <Select
+                  options={[
+                    { value: 'CHINH_CHU', label: 'Chính chủ' },
+                    { value: 'THUE_NHA', label: 'Thuê nhà' },
+                  ]}
+                />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item
+                label="Ngày chuyển đến"
+                name="moveInDate"
+                rules={[
+                  { required: true, message: 'Vui lòng chọn ngày chuyển đến' },
+                ]}
+              >
+                <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} />
+              </Form.Item>
+            </Col>
+          </Row>
+
+          {!editingHousehold && (
+            <>
+              <Row gutter={12}>
+                <Col span={12}>
+                  <Form.Item
+                    label="Số CCCD chủ hộ (tạo sẵn nhân khẩu Chủ hộ)"
+                    name="headCccd"
+                    rules={[
+                      { required: true, message: 'Vui lòng nhập số CCCD chủ hộ' },
+                      {
+                        pattern: /^(\d{9}|\d{12})$/,
+                        message: 'CCCD phải gồm đúng 9 hoặc 12 chữ số',
+                      },
+                    ]}
+                  >
+                    <Input placeholder="VD: 001085001101" />
+                  </Form.Item>
+                </Col>
+                <Col span={6}>
+                  <Form.Item label="Ngày sinh" name="headDob">
+                    <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} />
+                  </Form.Item>
+                </Col>
+                <Col span={6}>
+                  <Form.Item label="Giới tính" name="headGender">
+                    <Select
+                      allowClear
+                      placeholder="Chọn"
+                      options={[
+                        { value: 'Nam', label: 'Nam' },
+                        { value: 'Nữ', label: 'Nữ' },
+                        { value: 'Khác', label: 'Khác' },
+                      ]}
+                    />
+                  </Form.Item>
+                </Col>
+              </Row>
+
+              <Form.Item
+                label="Địa chỉ thường trú của chủ hộ"
+                name="headPermanentAddress"
+                rules={[
+                  {
+                    required: true,
+                    message: 'Vui lòng nhập địa chỉ thường trú',
+                  },
+                ]}
+              >
+                <Input placeholder="VD: P0501 Chung cư BlueMoon, Hà Đông, Hà Nội" />
+              </Form.Item>
+            </>
+          )}
+
+          {editingHousehold && (
             <Form.Item
-              label="Tầng"
-              name="floor"
-              style={{ flex: 1 }}
-              rules={[
-                { required: true, message: 'Vui lòng nhập số tầng' },
-                {
-                  type: 'number',
-                  min: 1,
-                  message: 'Tầng phải lớn hơn hoặc bằng 1',
-                },
-              ]}
+              label="Trạng thái cư trú của hộ"
+              name="isActive"
+              valuePropName="checked"
+              extra="Tắt nếu hộ đã chuyển đi (tự động trả căn hộ về trạng thái Trống)."
             >
-              <InputNumber
-                min={1}
-                max={50}
-                precision={0}
-                style={{ width: '100%' }}
-                placeholder="1 - 50"
+              <Switch
+                checkedChildren="Đang cư trú"
+                unCheckedChildren="Kết thúc"
               />
             </Form.Item>
-
-            <Form.Item
-              label="Diện tích (m²)"
-              name="areaM2"
-              style={{ flex: 1 }}
-              rules={[
-                { required: true, message: 'Vui lòng nhập diện tích' },
-                {
-                  type: 'number',
-                  min: 0.1,
-                  message: 'Diện tích phải lớn hơn 0',
-                },
-              ]}
-            >
-              <InputNumber
-                min={1}
-                step={0.5}
-                style={{ width: '100%' }}
-                placeholder="Ví dụ: 85.5"
-              />
-            </Form.Item>
-          </Space>
-
-          <Form.Item
-            label="Họ tên chủ hộ"
-            name="ownerName"
-            rules={[
-              { required: true, message: 'Vui lòng nhập họ tên chủ hộ' },
-              { whitespace: true, message: 'Tên chủ hộ không được để trống' },
-            ]}
-          >
-            <Input placeholder="Ví dụ: Nguyễn Văn A" />
-          </Form.Item>
-
-          <Form.Item
-            label="Số điện thoại"
-            name="phone"
-            rules={[
-              { required: true, message: 'Vui lòng nhập số điện thoại' },
-              {
-                whitespace: true,
-                message: 'Số điện thoại không được để trống',
-              },
-            ]}
-          >
-            <Input placeholder="Ví dụ: 0912345678" />
-          </Form.Item>
+          )}
         </Form>
       </Modal>
 
-      {/* Drawer Chi tiết căn hộ */}
+      {/* Drawer Xem & Thêm nhanh thành viên trong hộ */}
       <Drawer
         title={
-          detail
-            ? `Chi tiết căn hộ ${detail.apartmentCode}`
-            : 'Chi tiết hộ gia đình'
+          selectedHousehold
+            ? `Thành viên Hộ ${selectedHousehold.householdCode} — Căn hộ ${selectedHousehold.apartment.apartmentCode}`
+            : 'Thành viên Hộ gia đình'
         }
-        size={680}
+        width={760}
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
+        extra={
+          selectedHousehold && (
+            <Button
+              type="primary"
+              icon={<UserAddOutlined />}
+              onClick={openAddMemberModal}
+            >
+              + Thêm thành viên mới
+            </Button>
+          )
+        }
       >
-        {drawerLoading || !detail ? (
+        {drawerLoading ? (
           <div style={{ textAlign: 'center', padding: 48 }}>
             <Spin size="large" />
           </div>
-        ) : (
-          <Space orientation="vertical" size={16} style={{ width: '100%' }}>
+        ) : selectedHousehold ? (
+          <Space orientation="vertical" size={18} style={{ width: '100%' }}>
             <Descriptions bordered column={2} size="small">
-              <Descriptions.Item label="Mã căn">
-                <Text strong style={{ color: '#1e3a8a' }}>
-                  {detail.apartmentCode}
+              <Descriptions.Item label="Mã hộ">
+                <Text strong className="tabular-nums" style={{ color: '#1E3A8A' }}>
+                  {selectedHousehold.householdCode}
                 </Text>
               </Descriptions.Item>
-              <Descriptions.Item label="Tầng">
-                Tầng {detail.floor}
-              </Descriptions.Item>
-              <Descriptions.Item label="Diện tích">
-                {Number(detail.areaM2)} m²
+              <Descriptions.Item label="Căn hộ">
+                <Text strong className="tabular-nums">
+                  {selectedHousehold.apartment.apartmentCode} (Tầng{' '}
+                  {selectedHousehold.apartment.floor} ·{' '}
+                  {Number(selectedHousehold.apartment.area)} m²)
+                </Text>
               </Descriptions.Item>
               <Descriptions.Item label="Chủ hộ">
-                <Text strong>{detail.ownerName}</Text>
+                <Text strong>{selectedHousehold.headName}</Text>
               </Descriptions.Item>
-              <Descriptions.Item label="Số điện thoại" span={2}>
-                {detail.phone}
+              <Descriptions.Item label="Số điện thoại">
+                <Text className="tabular-nums">{selectedHousehold.phone}</Text>
+              </Descriptions.Item>
+              <Descriptions.Item label="Hình thức ở">
+                {selectedHousehold.type === 'CHINH_CHU' ? (
+                  <Tag color="blue">Chính chủ</Tag>
+                ) : (
+                  <Tag color="orange">Thuê nhà</Tag>
+                )}
+              </Descriptions.Item>
+              <Descriptions.Item label="Ngày chuyển đến">
+                {formatDate(selectedHousehold.moveInDate)}
               </Descriptions.Item>
             </Descriptions>
 
-            {detail.unpaidAmount > 0 ? (
-              <Alert
-                type="error"
-                showIcon
-                icon={<ExclamationCircleOutlined />}
-                title={
-                  <Text strong style={{ color: '#dc2626' }}>
-                    Công nợ hiện tại: {formatCurrency(detail.unpaidAmount)}
-                  </Text>
-                }
+            <div>
+              <Title level={5} style={{ marginBottom: 10 }}>
+                Danh sách nhân khẩu ({selectedHousehold.residents.length})
+              </Title>
+              <Table<HouseholdResidentItem>
+                rowKey="id"
+                size="small"
+                columns={memberColumns}
+                dataSource={selectedHousehold.residents}
+                pagination={false}
+                locale={{ emptyText: 'Chưa có thành viên nào trong hộ' }}
               />
-            ) : (
-              <Alert
-                type="success"
-                showIcon
-                icon={<CheckCircleOutlined />}
-                title={
-                  <Text strong style={{ color: '#16a34a' }}>
-                    Không có công nợ
-                  </Text>
-                }
-              />
-            )}
-
-            <Tabs
-              items={[
-                {
-                  key: 'residents',
-                  label: `Thành viên trong hộ (${detail.residents.length})`,
-                  children: (
-                    <Table<ResidentItem>
-                      rowKey="id"
-                      columns={residentColumns}
-                      dataSource={detail.residents}
-                      pagination={false}
-                      size="small"
-                      scroll={{ x: 560 }}
-                    />
-                  ),
-                },
-                {
-                  key: 'payments',
-                  label: `Lịch sử nộp phí (${paymentHistory.length})`,
-                  children: (
-                    <Table<PaymentHistoryItem>
-                      rowKey="id"
-                      columns={paymentColumns}
-                      dataSource={paymentHistory}
-                      pagination={false}
-                      size="small"
-                      scroll={{ x: 560 }}
-                    />
-                  ),
-                },
-                {
-                  key: 'vehicles',
-                  label: `Phương tiện đăng ký (${householdVehicles?.vehicles.length ?? 0})`,
-                  children: (
-                    <Space
-                      orientation="vertical"
-                      size={12}
-                      style={{ width: '100%' }}
-                    >
-                      <Table<VehicleItem>
-                        rowKey="id"
-                        columns={vehicleColumns}
-                        dataSource={householdVehicles?.vehicles ?? []}
-                        pagination={false}
-                        size="small"
-                        scroll={{ x: 560 }}
-                      />
-                      <div
-                        style={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                          padding: '10px 14px',
-                          borderRadius: 8,
-                          background: '#f8fafc',
-                          border: '1px solid #e2e8f0',
-                        }}
-                      >
-                        <Text strong>Tổng phí gửi xe hàng tháng:</Text>
-                        <Text
-                          strong
-                          style={{ fontSize: 16, color: '#1e3a8a' }}
-                        >
-                          {formatCurrency(
-                            Number(householdVehicles?.totalMonthlyFee ?? 0),
-                          )}
-                        </Text>
-                      </div>
-                    </Space>
-                  ),
-                },
-              ]}
-            />
+            </div>
           </Space>
-        )}
+        ) : null}
       </Drawer>
+
+      {/* Modal Thêm nhanh thành viên vào hộ */}
+      <Modal
+        title={
+          selectedHousehold
+            ? `Thêm thành viên vào hộ ${selectedHousehold.householdCode}`
+            : 'Thêm thành viên'
+        }
+        open={memberModalOpen}
+        onCancel={() => setMemberModalOpen(false)}
+        onOk={() => memberForm.submit()}
+        okText="Thêm thành viên"
+        cancelText="Hủy"
+        confirmLoading={memberSubmitting}
+        width={600}
+        destroyOnHidden
+      >
+        <Form<MemberFormValues>
+          form={memberForm}
+          layout="vertical"
+          onFinish={handleAddMemberSubmit}
+          requiredMark={false}
+          style={{ marginTop: 12 }}
+        >
+          <Row gutter={12}>
+            <Col span={12}>
+              <Form.Item
+                label="Họ và tên"
+                name="fullName"
+                rules={[{ required: true, message: 'Vui lòng nhập họ tên' }]}
+              >
+                <Input placeholder="VD: Nguyễn Minh Quân" />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item
+                label="Số CCCD/CMND"
+                name="cccd"
+                rules={[
+                  { required: true, message: 'Vui lòng nhập số CCCD' },
+                  {
+                    pattern: /^(\d{9}|\d{12})$/,
+                    message: 'CCCD phải gồm 9 hoặc 12 chữ số',
+                  },
+                ]}
+              >
+                <Input placeholder="VD: 001212001103" />
+              </Form.Item>
+            </Col>
+          </Row>
+
+          <Row gutter={12}>
+            <Col span={8}>
+              <Form.Item label="Ngày sinh" name="dob">
+                <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} />
+              </Form.Item>
+            </Col>
+            <Col span={8}>
+              <Form.Item label="Giới tính" name="gender">
+                <Select
+                  allowClear
+                  placeholder="Chọn"
+                  options={[
+                    { value: 'Nam', label: 'Nam' },
+                    { value: 'Nữ', label: 'Nữ' },
+                    { value: 'Khác', label: 'Khác' },
+                  ]}
+                />
+              </Form.Item>
+            </Col>
+            <Col span={8}>
+              <Form.Item
+                label="Quan hệ với chủ hộ"
+                name="relationship"
+                rules={[{ required: true, message: 'Vui lòng nhập quan hệ' }]}
+              >
+                <Select
+                  options={[
+                    { value: 'Chủ hộ', label: 'Chủ hộ' },
+                    { value: 'Vợ/Chồng', label: 'Vợ/Chồng' },
+                    { value: 'Con', label: 'Con' },
+                    { value: 'Bố/Mẹ', label: 'Bố/Mẹ' },
+                    { value: 'Người thuê', label: 'Người thuê' },
+                    { value: 'Thành viên', label: 'Thành viên' },
+                  ]}
+                />
+              </Form.Item>
+            </Col>
+          </Row>
+
+          <Row gutter={12}>
+            <Col span={8}>
+              <Form.Item
+                label="Hình thức cư trú"
+                name="residenceType"
+                rules={[{ required: true }]}
+              >
+                <Select
+                  options={[
+                    { value: 'THUONG_TRU', label: 'Thường trú' },
+                    { value: 'TAM_TRU', label: 'Tạm trú' },
+                  ]}
+                />
+              </Form.Item>
+            </Col>
+            <Col span={8}>
+              <Form.Item
+                label="Số điện thoại"
+                name="phone"
+                rules={[
+                  {
+                    pattern: /^0\d{9,10}$/,
+                    message: 'SĐT 10–11 số bắt đầu bằng 0',
+                  },
+                ]}
+              >
+                <Input placeholder="Bỏ trống nếu là trẻ nhỏ" />
+              </Form.Item>
+            </Col>
+            <Col span={8}>
+              <Form.Item
+                label="Ngày bắt đầu cư trú"
+                name="startDate"
+                rules={[{ required: true, message: 'Chọn ngày' }]}
+              >
+                <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} />
+              </Form.Item>
+            </Col>
+          </Row>
+
+          <Form.Item
+            label="Địa chỉ thường trú trên CCCD"
+            name="permanentAddress"
+            rules={[
+              { required: true, message: 'Vui lòng nhập địa chỉ thường trú' },
+            ]}
+          >
+            <Input placeholder="VD: P0101 Chung cư BlueMoon, Hà Đông, Hà Nội" />
+          </Form.Item>
+
+          <Form.Item
+            label="Đặt làm Chủ hộ mới"
+            name="isHead"
+            valuePropName="checked"
+          >
+            <Switch checkedChildren="Chủ hộ" unCheckedChildren="Thành viên" />
+          </Form.Item>
+        </Form>
+      </Modal>
     </Space>
   );
 }

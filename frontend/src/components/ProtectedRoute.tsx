@@ -2,9 +2,18 @@ import { Spin } from 'antd';
 import type { ReactNode } from 'react';
 import { Navigate, Outlet } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import type { Role } from '../types/api';
 
-export function ProtectedRoute({ children }: { children?: ReactNode }) {
-  const { isAuthenticated, loading } = useAuth();
+interface ProtectedRouteProps {
+  children?: ReactNode;
+  allowedRoles?: Role[];
+}
+
+export function ProtectedRoute({
+  children,
+  allowedRoles,
+}: ProtectedRouteProps) {
+  const { isAuthenticated, user, loading } = useAuth();
 
   if (loading) {
     return (
@@ -14,7 +23,7 @@ export function ProtectedRoute({ children }: { children?: ReactNode }) {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          background: '#f1f5f9',
+          background: '#F8FAFC',
         }}
       >
         <Spin size="large" tip="Đang tải thông tin phiên đăng nhập..." />
@@ -22,8 +31,14 @@ export function ProtectedRoute({ children }: { children?: ReactNode }) {
     );
   }
 
-  if (!isAuthenticated) {
+  if (!isAuthenticated || !user) {
     return <Navigate to="/login" replace />;
+  }
+
+  if (allowedRoles && !allowedRoles.includes(user.role)) {
+    const fallbackPath =
+      user.role === 'RESIDENT' ? '/resident-portal' : '/dashboard';
+    return <Navigate to={fallbackPath} replace />;
   }
 
   return children ? <>{children}</> : <Outlet />;
