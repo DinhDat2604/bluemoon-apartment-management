@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { RoomStatus } from '../../../generated/prisma/client';
+import { ApartmentStatus } from '../../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 
 @Injectable()
@@ -8,29 +8,46 @@ export class StatisticsService {
 
   async getOverview() {
     const [
-      totalRooms,
-      availableRooms,
-      rentedRooms,
-      totalActiveTenants,
-      availableRoomList,
+      totalApartments,
+      emptyApartments,
+      ownerOccupiedApartments,
+      rentedApartments,
+      totalHouseholds,
+      totalResidents,
+      rawEmptyApartmentList,
     ] = await this.prisma.$transaction([
-      this.prisma.room.count(),
-      this.prisma.room.count({ where: { status: RoomStatus.CON_TRONG } }),
-      this.prisma.room.count({ where: { status: RoomStatus.DA_CHO_THUE } }),
-      this.prisma.tenant.count({ where: { isActive: true } }),
-      this.prisma.room.findMany({
-        where: { status: RoomStatus.CON_TRONG },
-        orderBy: [{ floor: 'asc' }, { roomCode: 'asc' }],
+      this.prisma.apartment.count(),
+      this.prisma.apartment.count({
+        where: { status: ApartmentStatus.TRONG },
+      }),
+      this.prisma.apartment.count({
+        where: { status: ApartmentStatus.CHINH_CHU },
+      }),
+      this.prisma.apartment.count({
+        where: { status: ApartmentStatus.CHO_THUE },
+      }),
+      this.prisma.household.count({ where: { isActive: true } }),
+      this.prisma.resident.count({ where: { isActive: true } }),
+      this.prisma.apartment.findMany({
+        where: { status: ApartmentStatus.TRONG },
+        orderBy: [{ floor: 'asc' }, { apartmentCode: 'asc' }],
         take: 10,
       }),
     ]);
 
     return {
-      totalRooms,
-      availableRooms,
-      rentedRooms,
-      totalActiveTenants,
-      availableRoomList,
+      totalApartments,
+      emptyApartments,
+      ownerOccupiedApartments,
+      rentedApartments,
+      totalHouseholds,
+      totalResidents,
+      totalActiveHouseholds: totalHouseholds,
+      totalActiveResidents: totalResidents,
+      emptyApartmentList: rawEmptyApartmentList.map((apt) => ({
+        ...apt,
+        area: Number(apt.area),
+      })),
     };
   }
 }

@@ -42,11 +42,22 @@ export class QueryInvoicesDto extends PaginationDto {
   @ApiPropertyOptional({
     example: 1,
     minimum: 1,
-    description: 'Lọc theo ID phòng',
+    description: 'Lọc theo ID căn hộ',
   })
   @IsOptional()
   @Type(() => Number)
-  @IsInt({ message: 'roomId phải là số nguyên' })
-  @Min(1, { message: 'roomId phải lớn hơn hoặc bằng 1' })
-  roomId?: number;
+  @IsInt({ message: 'apartmentId phải là số nguyên' })
+  @Min(1, { message: 'apartmentId phải lớn hơn hoặc bằng 1' })
+  apartmentId?: number;
+
+  @ApiPropertyOptional({
+    example: 1,
+    minimum: 1,
+    description: 'Lọc theo ID hộ gia đình',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: 'householdId phải là số nguyên' })
+  @Min(1, { message: 'householdId phải lớn hơn hoặc bằng 1' })
+  householdId?: number;
 }

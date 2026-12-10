@@ -44,17 +44,17 @@ import type { Dayjs } from 'dayjs';
 import html2canvas from 'html2canvas';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { apartmentsApi } from '../api/apartmentsApi';
 import { invoicesApi } from '../api/invoicesApi';
-import { roomsApi } from '../api/roomsApi';
 import { useAuth } from '../context/AuthContext';
 import type {
+  Apartment,
   CreateInvoicePayload,
   Invoice,
   InvoiceListSummary,
   InvoiceStatus,
   PaymentMethod,
   PrepareInvoiceResponse,
-  Room,
   UpdateInvoicePayload,
 } from '../types/api';
 import { formatCurrency, formatDate, formatDateTime } from '../utils/format';
@@ -62,7 +62,7 @@ import { formatCurrency, formatDate, formatDateTime } from '../utils/format';
 const { Title, Text } = Typography;
 
 interface InvoiceFormValues {
-  roomId: number;
+  apartmentId: number;
   period: Dayjs;
   dueDate: Dayjs;
   electricOld: number;
@@ -105,9 +105,9 @@ export function InvoicesPage() {
       return s === 'CHUA_THANH_TOAN' || s === 'DA_THANH_TOAN' ? s : undefined;
     },
   );
-  const [roomIdFilter, setRoomIdFilter] = useState<number | undefined>(
-    undefined,
-  );
+  const [apartmentIdFilter, setApartmentIdFilter] = useState<
+    number | undefined
+  >(undefined);
   const [searchInput, setSearchInput] = useState(
     () => searchParams.get('keyword') ?? '',
   );
@@ -116,9 +116,9 @@ export function InvoicesPage() {
   );
   const debounceRef = useRef<number | null>(null);
 
-  // Danh sách phòng
-  const [rooms, setRooms] = useState<Room[]>([]);
-  const [roomsLoading, setRoomsLoading] = useState(false);
+  // Danh sách căn hộ
+  const [apartments, setApartments] = useState<Apartment[]>([]);
+  const [apartmentsLoading, setApartmentsLoading] = useState(false);
 
   // Modal Lập / Sửa hóa đơn (FT-04)
   const [formModalOpen, setFormModalOpen] = useState(false);
@@ -130,7 +130,7 @@ export function InvoicesPage() {
   );
   const [form] = Form.useForm<InvoiceFormValues>();
 
-  const watchedRoomId = Form.useWatch('roomId', form);
+  const watchedApartmentId = Form.useWatch('apartmentId', form);
   const watchedPeriod = Form.useWatch('period', form);
   const watchedElectricOld = Form.useWatch('electricOld', form);
   const watchedElectricNew = Form.useWatch('electricNew', form);
@@ -151,15 +151,27 @@ export function InvoicesPage() {
   const [downloadingPng, setDownloadingPng] = useState(false);
   const receiptRef = useRef<HTMLDivElement | null>(null);
 
-  const fetchRooms = useCallback(async () => {
-    setRoomsLoading(true);
+  const fetchApartments = useCallback(async () => {
+    setApartmentsLoading(true);
     try {
-      const res = await roomsApi.getRooms({ page: 1, limit: 100 });
-      setRooms(res.items);
+      const firstPage = await apartmentsApi.getApartments({
+        page: 1,
+        limit: 100,
+      });
+      const collected = [...firstPage.items];
+      const totalPages = firstPage.meta?.totalPages ?? 1;
+      for (let p = 2; p <= totalPages; p += 1) {
+        const nextPage = await apartmentsApi.getApartments({
+          page: p,
+          limit: 100,
+        });
+        collected.push(...nextPage.items);
+      }
+      setApartments(collected);
     } catch {
       // Lỗi đã được hiển thị qua axiosClient interceptor
     } finally {
-      setRoomsLoading(false);
+      setApartmentsLoading(false);
     }
   }, []);
 
@@ -173,7 +185,7 @@ export function InvoicesPage() {
         month: periodFilter ? periodFilter.month() + 1 : undefined,
         year: periodFilter ? periodFilter.year() : undefined,
         status: statusFilter,
-        roomId: roomIdFilter,
+        apartmentId: apartmentIdFilter,
       });
       setItems(res.items);
       setTotal(res.meta.total);
@@ -183,11 +195,11 @@ export function InvoicesPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, limit, keyword, periodFilter, statusFilter, roomIdFilter]);
+  }, [page, limit, keyword, periodFilter, statusFilter, apartmentIdFilter]);
 
   useEffect(() => {
-    fetchRooms();
-  }, [fetchRooms]);
+    fetchApartments();
+  }, [fetchApartments]);
 
   useEffect(() => {
     fetchInvoices();
@@ -201,10 +213,10 @@ export function InvoicesPage() {
     };
   }, []);
 
-  // Tự động gọi GET /invoices/prepare khi chọn phòng hoặc đổi Tháng/Năm trong Modal Lập mới
+  // Tự động gọi GET /invoices/prepare khi chọn căn hộ hoặc đổi Tháng/Năm trong Modal Lập mới
   useEffect(() => {
     if (!formModalOpen || editingInvoice) return;
-    if (!watchedRoomId || !watchedPeriod) {
+    if (!watchedApartmentId || !watchedPeriod) {
       setPrepareData(null);
       return;
     }
@@ -213,7 +225,7 @@ export function InvoicesPage() {
     setPrepareLoading(true);
     invoicesApi
       .prepareInvoice({
-        roomId: watchedRoomId,
+        apartmentId: watchedApartmentId,
         month: watchedPeriod.month() + 1,
         year: watchedPeriod.year(),
       })
@@ -241,7 +253,7 @@ export function InvoicesPage() {
     return () => {
       isMounted = false;
     };
-  }, [formModalOpen, editingInvoice, watchedRoomId, watchedPeriod, form]);
+  }, [formModalOpen, editingInvoice, watchedApartmentId, watchedPeriod, form]);
 
   const handleSearchInputChange = (value: string) => {
     setSearchInput(value);
@@ -284,7 +296,7 @@ export function InvoicesPage() {
     setPrepareData(null);
     form.resetFields();
     form.setFieldsValue({
-      roomId: record.roomId,
+      apartmentId: record.apartmentId,
       period: dayjs()
         .year(record.year)
         .month(record.month - 1)
@@ -313,7 +325,7 @@ export function InvoicesPage() {
         message.success('Cập nhật chỉ số hóa đơn thành công!');
       } else {
         const payload: CreateInvoicePayload = {
-          roomId: values.roomId,
+          apartmentId: values.apartmentId,
           month: values.period.month() + 1,
           year: values.period.year(),
           electricOld: Number(values.electricOld),
@@ -429,14 +441,20 @@ export function InvoicesPage() {
     const waterUsage = Math.max(0, wNew - wOld);
 
     if (editingInvoice) {
-      const roomPrice = Number(editingInvoice.roomPrice);
+      const areaSnapshot = Number(editingInvoice.areaSnapshot);
+      const managementFee = Number(editingInvoice.managementFee);
+      const managementUnitPrice =
+        areaSnapshot > 0 ? Math.round(managementFee / areaSnapshot) : 0;
       const electricUnitPrice = Number(editingInvoice.electricUnitPrice);
       const waterUnitPrice = Number(editingInvoice.waterUnitPrice);
       const fixedFeeTotal = Number(editingInvoice.fixedFeeTotal);
       const electricTotal = electricUsage * electricUnitPrice;
       const waterTotal = waterUsage * waterUnitPrice;
       return {
-        roomPrice,
+        managementUnitPrice,
+        managementFee,
+        perM2Fees: [],
+        areaSnapshot,
         electricUsage,
         electricUnitPrice,
         electricTotal,
@@ -445,13 +463,15 @@ export function InvoicesPage() {
         waterTotal,
         fixedFeeTotal,
         fixedFees: editingInvoice.fixedFeeItems ?? [],
-        totalAmount: roomPrice + electricTotal + waterTotal + fixedFeeTotal,
+        totalAmount:
+          managementFee + electricTotal + waterTotal + fixedFeeTotal,
       };
     }
 
     if (!prepareData) return null;
 
-    const roomPrice = Number(prepareData.room.basePrice);
+    const managementUnitPrice = Number(prepareData.managementUnitPrice);
+    const managementFee = Number(prepareData.managementFee);
     const electricUnitPrice = Number(prepareData.electricUnitPrice);
     const waterUnitPrice = Number(prepareData.waterUnitPrice);
     const fixedFeeTotal = Number(prepareData.fixedFeeTotal);
@@ -459,7 +479,10 @@ export function InvoicesPage() {
     const waterTotal = waterUsage * waterUnitPrice;
 
     return {
-      roomPrice,
+      managementUnitPrice,
+      managementFee,
+      perM2Fees: prepareData.perM2Fees ?? [],
+      areaSnapshot: Number(prepareData.areaSnapshot),
       electricUsage,
       electricUnitPrice,
       electricTotal,
@@ -468,7 +491,8 @@ export function InvoicesPage() {
       waterTotal,
       fixedFeeTotal,
       fixedFees: prepareData.fixedFees,
-      totalAmount: roomPrice + electricTotal + waterTotal + fixedFeeTotal,
+      totalAmount:
+        managementFee + electricTotal + waterTotal + fixedFeeTotal,
     };
   }, [
     editingInvoice,
@@ -479,19 +503,19 @@ export function InvoicesPage() {
     watchedWaterNew,
   ]);
 
-  const allRoomsOptions = rooms.map((r) => ({
-    value: r.id,
-    label: `${r.roomCode} — ${r.address}`,
-    searchText: `${r.roomCode} ${r.address}`.toLowerCase(),
+  const allApartmentsOptions = apartments.map((apt) => ({
+    value: apt.id,
+    label: `${apt.apartmentCode} — Tầng ${apt.floor} (${Number(apt.area)} m²)`,
+    searchText: `${apt.apartmentCode} tang ${apt.floor}`.toLowerCase(),
   }));
 
-  const rentedRoomsOptions = rooms
-    .filter((r) => r.status === 'DA_CHO_THUE')
-    .map((r) => ({
-      value: r.id,
-      label: `${r.roomCode} — ${r.primaryTenant?.fullName ?? 'Đang thuê'} (${r.address})`,
+  const occupiedApartmentsOptions = apartments
+    .filter((apt) => apt.status !== 'TRONG' && Boolean(apt.household?.isActive))
+    .map((apt) => ({
+      value: apt.id,
+      label: `${apt.apartmentCode} — ${apt.household?.householdCode ?? ''} · ${apt.household?.headName ?? 'Đang ở'} (${Number(apt.area)} m²)`,
       searchText:
-        `${r.roomCode} ${r.address} ${r.primaryTenant?.fullName ?? ''}`.toLowerCase(),
+        `${apt.apartmentCode} tang ${apt.floor} ${apt.household?.headName ?? ''} ${apt.household?.householdCode ?? ''}`.toLowerCase(),
     }));
 
   const iconBoxStyle = (bg: string, color: string) => ({
@@ -529,19 +553,21 @@ export function InvoicesPage() {
       ),
     },
     {
-      title: 'Phòng / Người thuê chính',
-      key: 'roomTenant',
-      width: 190,
+      title: 'Căn hộ / Chủ hộ',
+      key: 'apartmentHousehold',
+      width: 195,
       render: (_, record) => (
         <Space orientation="vertical" size={0}>
           <Text strong className="tabular-nums">
-            {record.room.roomCode}{' '}
+            {record.apartment.apartmentCode}{' '}
             <Text type="secondary" style={{ fontWeight: 400, fontSize: 12 }}>
-              (Tầng {record.room.floor})
+              (Tầng {record.apartment.floor})
             </Text>
           </Text>
           <Text type="secondary" style={{ fontSize: 12 }}>
-            {record.primaryTenant?.fullName ?? '—'}
+            {record.headResident?.fullName ??
+              record.household?.headName ??
+              '—'}
           </Text>
         </Space>
       ),
@@ -558,13 +584,18 @@ export function InvoicesPage() {
       ),
     },
     {
-      title: 'Tiền phòng',
-      dataIndex: 'roomPrice',
-      key: 'roomPrice',
-      width: 120,
+      title: 'Phí quản lý (m²)',
+      dataIndex: 'managementFee',
+      key: 'managementFee',
+      width: 135,
       align: 'right',
-      render: (val: number | string) => (
-        <Text className="tabular-nums">{formatCurrency(Number(val))}</Text>
+      render: (val: number | string, record) => (
+        <Space orientation="vertical" size={0} style={{ width: '100%' }}>
+          <Text className="tabular-nums">{formatCurrency(Number(val))}</Text>
+          <Text type="secondary" style={{ fontSize: 11 }} className="tabular-nums">
+            {Number(record.areaSnapshot)} m²
+          </Text>
+        </Space>
       ),
     },
     {
@@ -611,7 +642,8 @@ export function InvoicesPage() {
             record.fixedFeeItems?.length > 0
               ? record.fixedFeeItems
                   .map(
-                    (f) => `${f.name}: ${formatCurrency(Number(f.unitPrice))}`,
+                    (f) =>
+                      `${f.name}: ${formatCurrency(Number(f.amount ?? f.unitPrice))}`,
                   )
                   .join(' | ')
               : 'Không có phí cố định'
@@ -905,16 +937,16 @@ export function InvoicesPage() {
             <Select
               showSearch
               allowClear
-              loading={roomsLoading}
-              placeholder="Lọc theo phòng"
-              style={{ width: 220 }}
-              value={roomIdFilter}
-              options={allRoomsOptions}
+              loading={apartmentsLoading}
+              placeholder="Lọc theo căn hộ"
+              style={{ width: 225 }}
+              value={apartmentIdFilter}
+              options={allApartmentsOptions}
               filterOption={(input, option) =>
                 (option?.searchText ?? '').includes(input.trim().toLowerCase())
               }
               onChange={(val) => {
-                setRoomIdFilter(val);
+                setApartmentIdFilter(val);
                 setPage(1);
               }}
             />
@@ -922,7 +954,7 @@ export function InvoicesPage() {
             <Input.Search
               allowClear
               enterButton
-              placeholder="Tìm mã hóa đơn / mã phòng..."
+              placeholder="Tìm mã hóa đơn / mã căn hộ / chủ hộ..."
               style={{ width: 240 }}
               value={searchInput}
               onChange={(e) => handleSearchInputChange(e.target.value)}
@@ -988,17 +1020,19 @@ export function InvoicesPage() {
           <Row gutter={12}>
             <Col xs={24} sm={12}>
               <Form.Item
-                label="Phòng thuê"
-                name="roomId"
-                rules={[{ required: true, message: 'Vui lòng chọn phòng' }]}
+                label="Căn hộ có hộ cư trú"
+                name="apartmentId"
+                rules={[{ required: true, message: 'Vui lòng chọn căn hộ' }]}
               >
                 <Select
                   showSearch
                   disabled={Boolean(editingInvoice)}
-                  loading={roomsLoading}
-                  placeholder="Chọn phòng đang cho thuê..."
+                  loading={apartmentsLoading}
+                  placeholder="Chọn căn hộ đang cư trú..."
                   options={
-                    editingInvoice ? allRoomsOptions : rentedRoomsOptions
+                    editingInvoice
+                      ? allApartmentsOptions
+                      : occupiedApartmentsOptions
                   }
                   filterOption={(input, option) =>
                     (option?.searchText ?? '').includes(
@@ -1043,14 +1077,51 @@ export function InvoicesPage() {
             </div>
           )}
 
+          {!editingInvoice && prepareData && (
+            <div
+              style={{
+                marginBottom: 14,
+                padding: '10px 14px',
+                borderRadius: 10,
+                backgroundColor: '#EFF6FF',
+                border: '1px solid #BFDBFE',
+                display: 'flex',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: 8,
+                fontSize: 13,
+              }}
+            >
+              <div>
+                <Text strong style={{ color: '#1E3A8A' }}>
+                  {prepareData.apartment.apartmentCode}
+                </Text>{' '}
+                (Tầng {prepareData.apartment.floor} ·{' '}
+                <strong className="tabular-nums">
+                  {Number(prepareData.areaSnapshot)} m²
+                </strong>
+                ){' · '}
+                <Text strong>
+                  {prepareData.household?.householdCode ?? '—'}
+                </Text>{' '}
+                ({prepareData.household?.headName ?? '—'})
+              </div>
+              <Text type="secondary" style={{ fontSize: 12 }}>
+                {prepareData.previousPeriod
+                  ? `Gợi ý từ kỳ ${String(prepareData.previousPeriod.month).padStart(2, '0')}/${prepareData.previousPeriod.year}: Điện ${prepareData.electricOld}, Nước ${prepareData.waterOld}`
+                  : 'Chưa có kỳ trước (chỉ số gợi ý = 0)'}
+              </Text>
+            </div>
+          )}
+
           {!editingInvoice && prepareData?.alreadyExists && (
             <Alert
               type="error"
               showIcon
               icon={<ExclamationCircleOutlined />}
               style={{ marginBottom: 14 }}
-              title={`Phòng ${prepareData.room.roomCode} đã có hóa đơn kỳ ${String(prepareData.month).padStart(2, '0')}/${prepareData.year} (${prepareData.existingInvoiceCode}).`}
-              description="Không thể lập trùng hóa đơn cho cùng một phòng trong cùng kỳ tháng/năm."
+              title={`Căn hộ ${prepareData.apartment.apartmentCode} đã có hóa đơn kỳ ${String(prepareData.month).padStart(2, '0')}/${prepareData.year} (${prepareData.existingInvoiceCode}).`}
+              description="Không thể lập trùng hóa đơn cho cùng một căn hộ trong cùng kỳ tháng/năm."
             />
           )}
 
@@ -1209,13 +1280,34 @@ export function InvoicesPage() {
               </Text>
 
               <Space orientation="vertical" size={6} style={{ width: '100%' }}>
-                <div
-                  style={{ display: 'flex', justifyContent: 'space-between' }}
-                >
-                  <Text type="secondary">Tiền thuê phòng:</Text>
-                  <Text strong className="tabular-nums">
-                    {formatCurrency(livePreview.roomPrice)}
-                  </Text>
+                <div>
+                  <div
+                    style={{ display: 'flex', justifyContent: 'space-between' }}
+                  >
+                    <Text type="secondary">
+                      Phí quản lý &amp; dịch vụ ({livePreview.areaSnapshot} m² ×{' '}
+                      {formatCurrency(livePreview.managementUnitPrice)}/m²):
+                    </Text>
+                    <Text strong className="tabular-nums">
+                      {formatCurrency(livePreview.managementFee)}
+                    </Text>
+                  </div>
+                  {livePreview.perM2Fees.length > 0 && (
+                    <Text
+                      type="secondary"
+                      style={{ fontSize: 12, display: 'block', paddingLeft: 8 }}
+                      className="tabular-nums"
+                    >
+                      (
+                      {livePreview.perM2Fees
+                        .map(
+                          (f) =>
+                            `${f.name}: ${formatCurrency(Number(f.unitPrice))}/m²`,
+                        )
+                        .join(' + ')}
+                      )
+                    </Text>
+                  )}
                 </div>
 
                 <div
@@ -1306,9 +1398,11 @@ export function InvoicesPage() {
                   {payingInvoice.invoiceCode}
                 </Text>
               </Descriptions.Item>
-              <Descriptions.Item label="Phòng &amp; Khách thuê">
-                <Text strong>{payingInvoice.room.roomCode}</Text> —{' '}
-                {payingInvoice.primaryTenant?.fullName ?? 'Đang cập nhật'}
+              <Descriptions.Item label="Căn hộ &amp; Chủ hộ">
+                <Text strong>{payingInvoice.apartment.apartmentCode}</Text> —{' '}
+                {payingInvoice.headResident?.fullName ??
+                  payingInvoice.household?.headName ??
+                  'Đang cập nhật'}
               </Descriptions.Item>
               <Descriptions.Item label="Kỳ thanh toán">
                 Tháng {String(payingInvoice.month).padStart(2, '0')}/
@@ -1357,7 +1451,7 @@ export function InvoicesPage() {
 
       {/* Modal Xuất biên lai — In PDF & Tải ảnh PNG (FT-05) */}
       <Modal
-        title="Biên lai thu tiền phòng & dịch vụ"
+        title="Biên lai thu phí căn hộ & dịch vụ"
         open={receiptModalOpen}
         onCancel={() => setReceiptModalOpen(false)}
         width={760}
@@ -1417,13 +1511,13 @@ export function InvoicesPage() {
                   strong
                   style={{ color: '#1E3A8A', fontSize: 13, letterSpacing: 0.4 }}
                 >
-                  HỆ THỐNG QUẢN LÝ NHÀ TRỌ BLUEMOON
+                  BAN QUẢN TRỊ CHUNG CƯ BLUEMOON (30 TẦNG)
                 </Text>
                 <Title
                   level={3}
                   style={{ margin: '4px 0 2px', color: '#0F172A' }}
                 >
-                  BIÊN LAI THU TIỀN PHÒNG &amp; DỊCH VỤ
+                  BIÊN LAI THU PHÍ CĂN HỘ &amp; DỊCH VỤ
                 </Title>
                 <Text type="secondary" style={{ fontSize: 13 }}>
                   Kỳ thanh toán: Tháng{' '}
@@ -1457,9 +1551,10 @@ export function InvoicesPage() {
             {/* Thông tin khách hàng & thanh toán */}
             <Row gutter={[16, 8]} style={{ marginBottom: 16, fontSize: 13 }}>
               <Col span={12}>
-                <Text type="secondary">Phòng: </Text>
-                <Text strong>{receiptInvoice.room.roomCode}</Text> (Tầng{' '}
-                {receiptInvoice.room.floor})
+                <Text type="secondary">Căn hộ: </Text>
+                <Text strong>{receiptInvoice.apartment.apartmentCode}</Text> (Tầng{' '}
+                {receiptInvoice.apartment.floor} ·{' '}
+                {Number(receiptInvoice.areaSnapshot)} m²)
               </Col>
               <Col span={12}>
                 <Text type="secondary">Hình thức thanh toán: </Text>
@@ -1470,14 +1565,20 @@ export function InvoicesPage() {
                 </Text>
               </Col>
               <Col span={12}>
-                <Text type="secondary">Khách thuê chính: </Text>
+                <Text type="secondary">Chủ hộ / Đại diện: </Text>
                 <Text strong>
-                  {receiptInvoice.primaryTenant?.fullName ?? 'Đang cập nhật'}
+                  {receiptInvoice.headResident?.fullName ??
+                    receiptInvoice.household?.headName ??
+                    'Đang cập nhật'}
                 </Text>
-                {receiptInvoice.primaryTenant?.phone && (
+                {(receiptInvoice.headResident?.phone ||
+                  receiptInvoice.household?.phone) && (
                   <Text type="secondary">
                     {' '}
-                    ({receiptInvoice.primaryTenant.phone})
+                    (
+                    {receiptInvoice.headResident?.phone ??
+                      receiptInvoice.household?.phone}
+                    )
                   </Text>
                 )}
               </Col>
@@ -1488,8 +1589,11 @@ export function InvoicesPage() {
                 </Text>
               </Col>
               <Col span={24}>
-                <Text type="secondary">Địa chỉ cơ sở: </Text>
-                <Text>{receiptInvoice.room.address}</Text>
+                <Text type="secondary">Mã hộ gia đình: </Text>
+                <Text strong className="tabular-nums">
+                  {receiptInvoice.household?.householdCode ?? '—'}
+                </Text>
+                <Text type="secondary"> · Chung cư BlueMoon (30 Tầng)</Text>
               </Col>
             </Row>
 
@@ -1562,9 +1666,21 @@ export function InvoicesPage() {
                       padding: '8px 10px',
                     }}
                   >
-                    <strong>Tiền thuê phòng</strong> tháng{' '}
+                    <strong>Phí quản lý &amp; dịch vụ chung cư</strong> tháng{' '}
                     {String(receiptInvoice.month).padStart(2, '0')}/
                     {receiptInvoice.year}
+                    <div style={{ fontSize: 12, color: '#475569' }}>
+                      Diện tích: {Number(receiptInvoice.areaSnapshot)} m² ×{' '}
+                      {formatCurrency(
+                        Number(receiptInvoice.areaSnapshot) > 0
+                          ? Math.round(
+                              Number(receiptInvoice.managementFee) /
+                                Number(receiptInvoice.areaSnapshot),
+                            )
+                          : 0,
+                      )}
+                      /m²
+                    </div>
                   </td>
                   <td
                     style={{
@@ -1573,7 +1689,7 @@ export function InvoicesPage() {
                       textAlign: 'center',
                     }}
                   >
-                    1 tháng
+                    {Number(receiptInvoice.areaSnapshot)} m²
                   </td>
                   <td
                     style={{
@@ -1583,7 +1699,7 @@ export function InvoicesPage() {
                       fontVariantNumeric: 'tabular-nums',
                     }}
                   >
-                    {formatCurrency(Number(receiptInvoice.roomPrice))}
+                    {formatCurrency(Number(receiptInvoice.managementFee))}
                   </td>
                 </tr>
 
@@ -1701,7 +1817,7 @@ export function InvoicesPage() {
                         {receiptInvoice.fixedFeeItems
                           .map(
                             (item) =>
-                              `${item.name} (${formatCurrency(Number(item.unitPrice))})`,
+                              `${item.name} (${formatCurrency(Number(item.amount ?? item.unitPrice))})`,
                           )
                           .join(' • ')}
                       </div>
@@ -1771,7 +1887,9 @@ export function InvoicesPage() {
                   (Ký, ghi rõ họ tên)
                 </Text>
                 <Text strong>
-                  {receiptInvoice.primaryTenant?.fullName ?? ''}
+                  {receiptInvoice.headResident?.fullName ??
+                    receiptInvoice.household?.headName ??
+                    ''}
                 </Text>
               </Col>
               <Col span={12}>

@@ -34,7 +34,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         phone: true,
         role: true,
         isActive: true,
-        tenantId: true,
+        residentId: true,
       },
     });
 

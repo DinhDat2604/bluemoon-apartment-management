@@ -27,7 +27,7 @@ export class AuthController {
 
   @Public()
   @Post('register')
-  @ApiOperation({ summary: 'Đăng ký tài khoản mới cho Khách thuê (TENANT)' })
+  @ApiOperation({ summary: 'Đăng ký tài khoản mới cho Cư dân (RESIDENT)' })
   register(@Body() dto: RegisterDto) {
     return this.authService.register(dto);
   }

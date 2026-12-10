@@ -16,7 +16,8 @@ export class StatisticsController {
 
   @Get('overview')
   @ApiOperation({
-    summary: 'Lấy số liệu tổng quan phòng trọ và khách thuê cho Dashboard',
+    summary:
+      'Lấy số liệu tổng quan căn hộ, hộ gia đình và cư dân chung cư cho Dashboard',
   })
   getOverview() {
     return this.statisticsService.getOverview();

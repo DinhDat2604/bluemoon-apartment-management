@@ -20,20 +20,23 @@ import { formatDateTime } from '../utils/format';
 const { Text } = Typography;
 
 const ACTION_META: Record<string, { label: string; color: string }> = {
-  CREATE_ROOM: { label: 'Thêm phòng', color: 'blue' },
-  UPDATE_ROOM: { label: 'Cập nhật phòng', color: 'cyan' },
-  DELETE_ROOM: { label: 'Xóa phòng', color: 'red' },
+  CREATE_APARTMENT: { label: 'Thêm căn hộ', color: 'blue' },
+  UPDATE_APARTMENT: { label: 'Cập nhật căn hộ', color: 'cyan' },
+  DELETE_APARTMENT: { label: 'Xóa căn hộ', color: 'red' },
+  CREATE_HOUSEHOLD: { label: 'Lập hộ gia đình', color: 'green' },
+  UPDATE_HOUSEHOLD: { label: 'Cập nhật hộ gia đình', color: 'geekblue' },
+  DELETE_HOUSEHOLD: { label: 'Xóa hộ gia đình', color: 'magenta' },
+  CREATE_RESIDENT: { label: 'Thêm cư dân', color: 'green' },
+  UPDATE_RESIDENT: { label: 'Cập nhật cư dân', color: 'geekblue' },
+  DELETE_RESIDENT: { label: 'Xóa cư dân', color: 'magenta' },
   CREATE_FEE_CONFIG: { label: 'Thêm đơn giá', color: 'purple' },
   UPDATE_FEE_CONFIG: { label: 'Sửa đơn giá', color: 'orange' },
-  CREATE_TENANT: { label: 'Thêm khách thuê', color: 'green' },
-  UPDATE_TENANT: { label: 'Cập nhật khách thuê', color: 'geekblue' },
-  DELETE_TENANT: { label: 'Xóa khách thuê', color: 'magenta' },
   CREATE_INVOICE: { label: 'Lập hóa đơn', color: 'blue' },
   UPDATE_INVOICE: { label: 'Sửa hóa đơn', color: 'orange' },
   PAY_INVOICE: { label: 'Thu tiền hóa đơn', color: 'green' },
   DELETE_INVOICE: { label: 'Xóa hóa đơn', color: 'red' },
-  ASSIGN_USER_TENANT: { label: 'Gán phòng tài khoản', color: 'cyan' },
-  CREATE_TENANT_ACCOUNT: { label: 'Cấp tài khoản thuê', color: 'blue' },
+  ASSIGN_USER_RESIDENT: { label: 'Gắn cư dân tài khoản', color: 'cyan' },
+  CREATE_RESIDENT_ACCOUNT: { label: 'Cấp tài khoản cư dân', color: 'blue' },
   TOGGLE_USER_ACTIVE: { label: 'Khóa/Mở tài khoản', color: 'volcano' },
 };
 

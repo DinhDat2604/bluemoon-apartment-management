@@ -43,10 +43,10 @@ import type {
   MonthlyChartPoint,
   OverdueInvoiceItem,
   OverdueListResponse,
+  ReportApartmentBreakdownItem,
   ReportBreakdownResponse,
+  ReportHouseholdBreakdownItem,
   ReportOverviewResponse,
-  ReportRoomBreakdownItem,
-  ReportTenantBreakdownItem,
 } from '../types/api';
 import { formatCurrency, formatDate } from '../utils/format';
 
@@ -329,40 +329,45 @@ export function ReportsPage() {
       ),
     },
     {
-      title: 'Phòng',
-      key: 'room',
-      width: 190,
+      title: 'Căn hộ',
+      key: 'apartment',
+      width: 175,
       render: (_, record) => (
         <div>
           <Text strong className="tabular-nums">
-            {record.room.roomCode}
+            {record.apartment.apartmentCode}
           </Text>
           <div>
             <Text type="secondary" style={{ fontSize: 12 }}>
-              {record.room.address} — Tầng {record.room.floor}
+              Tầng {record.apartment.floor} · {Number(record.apartment.area)} m²
             </Text>
           </div>
         </div>
       ),
     },
     {
-      title: 'Khách thuê chính',
-      key: 'primaryTenant',
-      width: 185,
+      title: 'Chủ hộ / Hộ gia đình',
+      key: 'householdHead',
+      width: 195,
       render: (_, record) => {
-        if (!record.primaryTenant) {
-          return <Text type="secondary">Chưa có người thuê chính</Text>;
+        const displayName =
+          record.headName ??
+          record.headResident?.fullName ??
+          record.household?.headName;
+        if (!displayName) {
+          return <Text type="secondary">Chưa rõ chủ hộ</Text>;
         }
         return (
           <div>
-            <Text strong>{record.primaryTenant.fullName}</Text>
-            {record.tenants.length > 1 && (
-              <div>
-                <Text type="secondary" style={{ fontSize: 12 }}>
-                  +{record.tenants.length - 1} người ở cùng
-                </Text>
-              </div>
-            )}
+            <Text strong>{displayName}</Text>
+            <div>
+              <Text type="secondary" style={{ fontSize: 12 }}>
+                {record.household?.householdCode ?? '—'}
+                {record.residents.length > 1
+                  ? ` · +${record.residents.length - 1} thành viên`
+                  : ''}
+              </Text>
+            </div>
           </div>
         );
       },
@@ -371,15 +376,20 @@ export function ReportsPage() {
       title: 'SĐT liên hệ',
       key: 'phone',
       width: 145,
-      render: (_, record) =>
-        record.primaryTenant?.phone ? (
+      render: (_, record) => {
+        const contactPhone =
+          record.phone ??
+          record.headResident?.phone ??
+          record.household?.phone;
+        return contactPhone ? (
           <Space size={4}>
             <PhoneOutlined style={{ color: '#2563EB', fontSize: 12 }} />
-            <Text className="tabular-nums">{record.primaryTenant.phone}</Text>
+            <Text className="tabular-nums">{contactPhone}</Text>
           </Space>
         ) : (
           '—'
-        ),
+        );
+      },
     },
     {
       title: 'Kỳ hóa đơn',
@@ -451,12 +461,12 @@ export function ReportsPage() {
     },
   ];
 
-  const byRoomColumns: ColumnsType<ReportRoomBreakdownItem> = [
+  const byApartmentColumns: ColumnsType<ReportApartmentBreakdownItem> = [
     {
-      title: 'Phòng',
-      dataIndex: 'roomCode',
-      key: 'roomCode',
-      width: 100,
+      title: 'Căn hộ',
+      dataIndex: 'apartmentCode',
+      key: 'apartmentCode',
+      width: 105,
       fixed: 'left',
       render: (code: string) => (
         <Text strong className="tabular-nums" style={{ color: '#1E3A8A' }}>
@@ -465,27 +475,27 @@ export function ReportsPage() {
       ),
     },
     {
-      title: 'Tầng / Cơ sở',
+      title: 'Tầng / Diện tích',
       key: 'location',
-      width: 220,
+      width: 165,
       render: (_, r) => (
-        <Text>
-          Tầng {r.floor} — {r.address}
+        <Text className="tabular-nums">
+          Tầng {r.floor} — {Number(r.areaSnapshot)} m²
         </Text>
       ),
     },
     {
-      title: 'Người thuê chính',
-      dataIndex: 'primaryTenantName',
-      key: 'primaryTenantName',
+      title: 'Chủ hộ',
+      dataIndex: 'headName',
+      key: 'headName',
       width: 175,
       render: (name: string | null) =>
         name ? <Text>{name}</Text> : <Text type="secondary">—</Text>,
     },
     {
-      title: 'Tiền phòng',
-      dataIndex: 'roomPrice',
-      key: 'roomPrice',
+      title: 'Phí quản lý',
+      dataIndex: 'managementFee',
+      key: 'managementFee',
       width: 135,
       align: 'right',
       render: (val: number | string) => (
@@ -513,10 +523,10 @@ export function ReportsPage() {
       ),
     },
     {
-      title: 'Phí cố định',
+      title: 'Phí DV & khác',
       dataIndex: 'fixedFeeTotal',
       key: 'fixedFeeTotal',
-      width: 125,
+      width: 130,
       align: 'right',
       render: (val: number | string) => (
         <Text className="tabular-nums">{formatCurrency(Number(val))}</Text>
@@ -571,7 +581,7 @@ export function ReportsPage() {
       key: 'status',
       width: 140,
       align: 'center',
-      render: (status: ReportRoomBreakdownItem['status']) =>
+      render: (status: ReportApartmentBreakdownItem['status']) =>
         status === 'DA_THANH_TOAN' ? (
           <Tag color="green">Đã thanh toán</Tag>
         ) : (
@@ -580,21 +590,30 @@ export function ReportsPage() {
     },
   ];
 
-  const byTenantColumns: ColumnsType<ReportTenantBreakdownItem> = [
+  const byHouseholdColumns: ColumnsType<ReportHouseholdBreakdownItem> = [
     {
-      title: 'Họ tên khách thuê chính',
-      dataIndex: 'fullName',
-      key: 'fullName',
+      title: 'Họ tên chủ hộ',
+      dataIndex: 'headName',
+      key: 'headName',
       width: 200,
-      render: (name: string) => <Text strong>{name}</Text>,
+      render: (name: string, r) => (
+        <div>
+          <Text strong>{name}</Text>
+          <div>
+            <Text type="secondary" style={{ fontSize: 12 }} className="tabular-nums">
+              {r.householdCode}
+            </Text>
+          </div>
+        </div>
+      ),
     },
     {
       title: 'Số CCCD',
       dataIndex: 'cccd',
       key: 'cccd',
       width: 150,
-      render: (cccd: string) => (
-        <Text className="tabular-nums">{cccd}</Text>
+      render: (cccd: string | null) => (
+        <Text className="tabular-nums">{cccd || '—'}</Text>
       ),
     },
     {
@@ -607,16 +626,16 @@ export function ReportsPage() {
       ),
     },
     {
-      title: 'Phòng (Số người ở)',
-      key: 'roomAndOccupants',
-      width: 185,
+      title: 'Căn hộ (Nhân khẩu)',
+      key: 'apartmentAndResidents',
+      width: 195,
       render: (_, r) => (
         <Space size={6}>
           <Tag color="blue" className="tabular-nums">
-            {r.roomCode}
+            {r.apartmentCode}
           </Tag>
           <Text type="secondary" style={{ fontSize: 12 }}>
-            <TeamOutlined /> {r.occupantsCount} người ở
+            <TeamOutlined /> {r.residentsCount} người
           </Text>
         </Space>
       ),
@@ -670,7 +689,7 @@ export function ReportsPage() {
       key: 'status',
       width: 145,
       align: 'center',
-      render: (status: ReportTenantBreakdownItem['status']) =>
+      render: (status: ReportHouseholdBreakdownItem['status']) =>
         status === 'DA_THANH_TOAN' ? (
           <Tag color="green">Đã thanh toán</Tag>
         ) : (
@@ -679,13 +698,19 @@ export function ReportsPage() {
     },
   ];
 
-  const byRoomRows = useMemo(() => breakdown?.byRoom ?? [], [breakdown]);
-  const byTenantRows = useMemo(() => breakdown?.byTenant ?? [], [breakdown]);
+  const byApartmentRows = useMemo(
+    () => breakdown?.byApartment ?? [],
+    [breakdown],
+  );
+  const byHouseholdRows = useMemo(
+    () => breakdown?.byHousehold ?? [],
+    [breakdown],
+  );
 
-  const roomTotals = useMemo(() => {
-    return byRoomRows.reduce(
+  const apartmentTotals = useMemo(() => {
+    return byApartmentRows.reduce(
       (acc, item) => ({
-        roomPrice: acc.roomPrice + Number(item.roomPrice ?? 0),
+        managementFee: acc.managementFee + Number(item.managementFee ?? 0),
         electricTotal: acc.electricTotal + Number(item.electricTotal ?? 0),
         waterTotal: acc.waterTotal + Number(item.waterTotal ?? 0),
         fixedFeeTotal: acc.fixedFeeTotal + Number(item.fixedFeeTotal ?? 0),
@@ -694,7 +719,7 @@ export function ReportsPage() {
         debtAmount: acc.debtAmount + Number(item.debtAmount ?? 0),
       }),
       {
-        roomPrice: 0,
+        managementFee: 0,
         electricTotal: 0,
         waterTotal: 0,
         fixedFeeTotal: 0,
@@ -703,10 +728,10 @@ export function ReportsPage() {
         debtAmount: 0,
       },
     );
-  }, [byRoomRows]);
+  }, [byApartmentRows]);
 
-  const tenantTotals = useMemo(() => {
-    return byTenantRows.reduce(
+  const householdTotals = useMemo(() => {
+    return byHouseholdRows.reduce(
       (acc, item) => ({
         totalAmount: acc.totalAmount + Number(item.totalAmount ?? 0),
         paidAmount: acc.paidAmount + Number(item.paidAmount ?? 0),
@@ -714,7 +739,7 @@ export function ReportsPage() {
       }),
       { totalAmount: 0, paidAmount: 0, debtAmount: 0 },
     );
-  }, [byTenantRows]);
+  }, [byHouseholdRows]);
 
   const periodDisplay = `${String(selectedMonth).padStart(2, '0')}/${selectedYear}`;
 
@@ -729,7 +754,7 @@ export function ReportsPage() {
                 Báo cáo Doanh thu & Công nợ Định kỳ
               </Title>
               <Text type="secondary" style={{ fontSize: 13 }}>
-                Theo dõi tình hình thu phí hàng tháng, biểu đồ năm và các phòng
+                Theo dõi tình hình thu phí hàng tháng, biểu đồ năm và các căn hộ
                 cần đôn đốc thanh toán
               </Text>
             </Space>
@@ -954,7 +979,7 @@ export function ReportsPage() {
         title={
           <Space wrap size={10}>
             <Title level={5} style={{ margin: 0 }}>
-              Danh sách Phòng nợ đọng (Chưa thanh toán)
+              Danh sách Căn hộ nợ đọng (Chưa thanh toán)
             </Title>
             <Tag color="volcano" className="tabular-nums">
               {overdueData?.totalUnpaid ?? 0} hóa đơn chưa thu
@@ -983,7 +1008,7 @@ export function ReportsPage() {
             emptyText: (
               <Empty
                 image={Empty.PRESENTED_IMAGE_SIMPLE}
-                description="Không có phòng nào đang nợ đọng hóa đơn"
+                description="Không có căn hộ nào đang nợ đọng hóa đơn"
               />
             ),
           }}
@@ -999,17 +1024,17 @@ export function ReportsPage() {
         }
       >
         <Tabs
-          defaultActiveKey="by-room"
+          defaultActiveKey="by-apartment"
           items={[
             {
-              key: 'by-room',
-              label: `Tổng thu từng phòng theo tháng (${byRoomRows.length})`,
+              key: 'by-apartment',
+              label: `Tổng thu từng căn hộ theo tháng (${byApartmentRows.length})`,
               children: (
-                <Table<ReportRoomBreakdownItem>
+                <Table<ReportApartmentBreakdownItem>
                   rowKey="invoiceId"
                   loading={periodLoading}
-                  columns={byRoomColumns}
-                  dataSource={byRoomRows}
+                  columns={byApartmentColumns}
+                  dataSource={byApartmentRows}
                   scroll={{ x: 1480 }}
                   pagination={false}
                   locale={{
@@ -1021,39 +1046,39 @@ export function ReportsPage() {
                     ),
                   }}
                   summary={() =>
-                    byRoomRows.length > 0 ? (
+                    byApartmentRows.length > 0 ? (
                       <Table.Summary fixed>
                         <Table.Summary.Row
                           style={{ backgroundColor: '#F8FAFC', fontWeight: 700 }}
                         >
                           <Table.Summary.Cell index={0} colSpan={3}>
                             <Text strong>
-                              Tổng cộng ({byRoomRows.length} phòng)
+                              Tổng cộng ({byApartmentRows.length} căn hộ)
                             </Text>
                           </Table.Summary.Cell>
                           <Table.Summary.Cell index={3} align="right">
                             <Text strong className="tabular-nums">
-                              {formatCurrency(roomTotals.roomPrice)}
+                              {formatCurrency(apartmentTotals.managementFee)}
                             </Text>
                           </Table.Summary.Cell>
                           <Table.Summary.Cell index={4} align="right">
                             <Text strong className="tabular-nums">
-                              {formatCurrency(roomTotals.electricTotal)}
+                              {formatCurrency(apartmentTotals.electricTotal)}
                             </Text>
                           </Table.Summary.Cell>
                           <Table.Summary.Cell index={5} align="right">
                             <Text strong className="tabular-nums">
-                              {formatCurrency(roomTotals.waterTotal)}
+                              {formatCurrency(apartmentTotals.waterTotal)}
                             </Text>
                           </Table.Summary.Cell>
                           <Table.Summary.Cell index={6} align="right">
                             <Text strong className="tabular-nums">
-                              {formatCurrency(roomTotals.fixedFeeTotal)}
+                              {formatCurrency(apartmentTotals.fixedFeeTotal)}
                             </Text>
                           </Table.Summary.Cell>
                           <Table.Summary.Cell index={7} align="right">
                             <Text strong className="tabular-nums">
-                              {formatCurrency(roomTotals.totalAmount)}
+                              {formatCurrency(apartmentTotals.totalAmount)}
                             </Text>
                           </Table.Summary.Cell>
                           <Table.Summary.Cell index={8} align="right">
@@ -1062,7 +1087,7 @@ export function ReportsPage() {
                               className="tabular-nums"
                               style={{ color: '#059669' }}
                             >
-                              {formatCurrency(roomTotals.paidAmount)}
+                              {formatCurrency(apartmentTotals.paidAmount)}
                             </Text>
                           </Table.Summary.Cell>
                           <Table.Summary.Cell index={9} align="right">
@@ -1071,12 +1096,12 @@ export function ReportsPage() {
                               className="tabular-nums"
                               style={{
                                 color:
-                                  roomTotals.debtAmount > 0
+                                  apartmentTotals.debtAmount > 0
                                     ? '#DC2626'
                                     : '#64748B',
                               }}
                             >
-                              {formatCurrency(roomTotals.debtAmount)}
+                              {formatCurrency(apartmentTotals.debtAmount)}
                             </Text>
                           </Table.Summary.Cell>
                           <Table.Summary.Cell index={10} />
@@ -1088,38 +1113,38 @@ export function ReportsPage() {
               ),
             },
             {
-              key: 'by-tenant',
-              label: `Tổng thu từng khách thuê theo tháng (${byTenantRows.length})`,
+              key: 'by-household',
+              label: `Tổng thu từng hộ gia đình theo tháng (${byHouseholdRows.length})`,
               children: (
-                <Table<ReportTenantBreakdownItem>
+                <Table<ReportHouseholdBreakdownItem>
                   rowKey="invoiceId"
                   loading={periodLoading}
-                  columns={byTenantColumns}
-                  dataSource={byTenantRows}
+                  columns={byHouseholdColumns}
+                  dataSource={byHouseholdRows}
                   scroll={{ x: 1180 }}
                   pagination={false}
                   locale={{
                     emptyText: (
                       <Empty
                         image={Empty.PRESENTED_IMAGE_SIMPLE}
-                        description={`Chưa có dữ liệu doanh thu theo khách thuê chính trong tháng ${periodDisplay}`}
+                        description={`Chưa có dữ liệu doanh thu theo hộ gia đình trong tháng ${periodDisplay}`}
                       />
                     ),
                   }}
                   summary={() =>
-                    byTenantRows.length > 0 ? (
+                    byHouseholdRows.length > 0 ? (
                       <Table.Summary fixed>
                         <Table.Summary.Row
                           style={{ backgroundColor: '#F8FAFC', fontWeight: 700 }}
                         >
                           <Table.Summary.Cell index={0} colSpan={4}>
                             <Text strong>
-                              Tổng cộng ({byTenantRows.length} khách thuê chính)
+                              Tổng cộng ({byHouseholdRows.length} hộ gia đình)
                             </Text>
                           </Table.Summary.Cell>
                           <Table.Summary.Cell index={4} align="right">
                             <Text strong className="tabular-nums">
-                              {formatCurrency(tenantTotals.totalAmount)}
+                              {formatCurrency(householdTotals.totalAmount)}
                             </Text>
                           </Table.Summary.Cell>
                           <Table.Summary.Cell index={5} align="right">
@@ -1128,7 +1153,7 @@ export function ReportsPage() {
                               className="tabular-nums"
                               style={{ color: '#059669' }}
                             >
-                              {formatCurrency(tenantTotals.paidAmount)}
+                              {formatCurrency(householdTotals.paidAmount)}
                             </Text>
                           </Table.Summary.Cell>
                           <Table.Summary.Cell index={6} align="right">
@@ -1137,12 +1162,12 @@ export function ReportsPage() {
                               className="tabular-nums"
                               style={{
                                 color:
-                                  tenantTotals.debtAmount > 0
+                                  householdTotals.debtAmount > 0
                                     ? '#DC2626'
                                     : '#64748B',
                               }}
                             >
-                              {formatCurrency(tenantTotals.debtAmount)}
+                              {formatCurrency(householdTotals.debtAmount)}
                             </Text>
                           </Table.Summary.Cell>
                           <Table.Summary.Cell index={7} />

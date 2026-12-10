@@ -32,7 +32,7 @@ export class UsersController {
   @Get()
   @ApiOperation({
     summary:
-      'Lấy danh sách tài khoản hệ thống kèm hồ sơ khách thuê liên kết (chỉ ADMIN_BQT)',
+      'Lấy danh sách tài khoản hệ thống kèm hồ sơ cư dân, hộ gia đình và căn hộ liên kết (chỉ ADMIN_BQT)',
   })
   findAll(@Query() query: QueryUsersDto) {
     return this.usersService.findAll(query);
@@ -42,7 +42,7 @@ export class UsersController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary:
-      'Cấp tài khoản mới hoặc liên kết tài khoản TENANT đã đăng ký với hồ sơ khách thuê (chỉ ADMIN_BQT)',
+      'Cấp tài khoản mới hoặc liên kết tài khoản RESIDENT đã đăng ký với hồ sơ cư dân (chỉ ADMIN_BQT)',
   })
   assign(@Body() dto: AssignUserDto, @CurrentUser('id') adminId: number) {
     return this.usersService.assign(dto, adminId);

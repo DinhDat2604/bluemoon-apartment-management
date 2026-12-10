@@ -2,22 +2,34 @@ import 'dotenv/config';
 import { PrismaMariaDb } from '@prisma/adapter-mariadb';
 import * as bcrypt from 'bcrypt';
 import {
+  ApartmentStatus,
+  HouseholdType,
   InvoiceStatus,
   PaymentMethod,
   PrismaClient,
+  ResidenceType,
   Role,
-  RoomStatus,
 } from '../generated/prisma/client';
 
 const adapter = new PrismaMariaDb(process.env.DATABASE_URL!);
 const prisma = new PrismaClient({ adapter });
 
-async function main() {
-  console.log('🌱 Bắt đầu nạp dữ liệu mẫu Hệ thống Quản lý Nhà trọ BlueMoon...');
+function getPreviousPeriod(month: number, year: number) {
+  if (month === 1) return { month: 12, year: year - 1 };
+  return { month: month - 1, year };
+}
 
-  // 1. Tạo tài khoản Ban quản trị & Nhân viên (admin: Admin@123, staff: 123456)
+function formatApartmentCode(floor: number, unitIndex: number): string {
+  return `P${String(floor).padStart(2, '0')}0${unitIndex}`;
+}
+
+async function main() {
+  console.log('🌱 Bắt đầu nạp dữ liệu mẫu Khu chung cư BlueMoon 30 tầng...');
+
+  // 1. Tài khoản Quản trị & Nhân viên BQT
   const adminPasswordHash = await bcrypt.hash('Admin@123', 10);
   const staffPasswordHash = await bcrypt.hash('123456', 10);
+  const residentPasswordHash = await bcrypt.hash('Resident@123', 10);
 
   await prisma.user.upsert({
     where: { username: 'admin' },
@@ -57,159 +69,97 @@ async function main() {
     },
   });
 
-  // 2. Tạo 12 phòng mẫu (FT-01) đa dạng tầng, 3 địa chỉ cơ sở
-  const roomsData: Array<{
-    roomCode: string;
-    address: string;
-    floor: number;
-    basePrice: number;
-    status: RoomStatus;
-  }> = [
-    {
-      roomCode: 'P101',
-      address: 'Cơ sở 1 - 12 Nguyễn Trãi, Thanh Xuân',
-      floor: 1,
-      basePrice: 2500000,
-      status: RoomStatus.CON_TRONG,
-    },
-    {
-      roomCode: 'P102',
-      address: 'Cơ sở 1 - 12 Nguyễn Trãi, Thanh Xuân',
-      floor: 1,
-      basePrice: 2800000,
-      status: RoomStatus.DA_CHO_THUE,
-    },
-    {
-      roomCode: 'P205',
-      address: 'Cơ sở 1 - 12 Nguyễn Trãi, Thanh Xuân',
-      floor: 2,
-      basePrice: 3200000,
-      status: RoomStatus.DA_CHO_THUE,
-    },
-    {
-      roomCode: 'P308',
-      address: 'Cơ sở 1 - 12 Nguyễn Trãi, Thanh Xuân',
-      floor: 3,
-      basePrice: 3500000,
-      status: RoomStatus.CON_TRONG,
-    },
-    {
-      roomCode: 'B201',
-      address: 'Cơ sở 2 - 45 Chùa Láng, Đống Đa',
-      floor: 2,
-      basePrice: 3800000,
-      status: RoomStatus.DA_CHO_THUE,
-    },
-    {
-      roomCode: 'B402',
-      address: 'Cơ sở 2 - 45 Chùa Láng, Đống Đa',
-      floor: 4,
-      basePrice: 4200000,
-      status: RoomStatus.CON_TRONG,
-    },
-    {
-      roomCode: 'B506',
-      address: 'Cơ sở 2 - 45 Chùa Láng, Đống Đa',
-      floor: 5,
-      basePrice: 4500000,
-      status: RoomStatus.DA_CHO_THUE,
-    },
-    {
-      roomCode: 'B809',
-      address: 'Cơ sở 2 - 45 Chùa Láng, Đống Đa',
-      floor: 8,
-      basePrice: 4900000,
-      status: RoomStatus.CON_TRONG,
-    },
-    {
-      roomCode: 'C103',
-      address: 'Cơ sở 3 - 88 Dịch Vọng Hậu, Cầu Giấy',
-      floor: 1,
-      basePrice: 5200000,
-      status: RoomStatus.DA_CHO_THUE,
-    },
-    {
-      roomCode: 'C304',
-      address: 'Cơ sở 3 - 88 Dịch Vọng Hậu, Cầu Giấy',
-      floor: 3,
-      basePrice: 5600000,
-      status: RoomStatus.CON_TRONG,
-    },
-    {
-      roomCode: 'C601',
-      address: 'Cơ sở 3 - 88 Dịch Vọng Hậu, Cầu Giấy',
-      floor: 6,
-      basePrice: 6000000,
-      status: RoomStatus.DA_CHO_THUE,
-    },
-    {
-      roomCode: 'C1002',
-      address: 'Cơ sở 3 - 88 Dịch Vọng Hậu, Cầu Giấy',
-      floor: 10,
-      basePrice: 6500000,
-      status: RoomStatus.CON_TRONG,
-    },
-  ];
+  // 2. 60 Căn hộ trải đều trên đủ 30 tầng (mỗi tầng 2 căn mẫu)
+  const apartmentMap = new Map<
+    string,
+    { id: number; apartmentCode: string; floor: number; area: number }
+  >();
 
-  const rooms: Array<{ id: number; roomCode: string }> = [];
-  for (const room of roomsData) {
-    const saved = await prisma.room.upsert({
-      where: { roomCode: room.roomCode },
-      update: {
-        address: room.address,
-        floor: room.floor,
-        basePrice: room.basePrice,
-        status: room.status,
-      },
-      create: {
-        roomCode: room.roomCode,
-        address: room.address,
-        floor: room.floor,
-        basePrice: room.basePrice,
-        status: room.status,
-      },
-      select: { id: true, roomCode: true },
-    });
-    rooms.push(saved);
+  for (let floor = 1; floor <= 30; floor += 1) {
+    const unitAreas =
+      floor <= 10
+        ? [65.5, 72.0]
+        : floor <= 20
+          ? [78.5, 86.0]
+          : floor <= 28
+            ? [92.0, 98.5]
+            : [108.0, 120.0];
+
+    for (let unitIdx = 1; unitIdx <= 2; unitIdx += 1) {
+      const apartmentCode = formatApartmentCode(floor, unitIdx);
+      const area = unitAreas[unitIdx - 1];
+      const note =
+        floor >= 29
+          ? 'Căn hộ Penthouse tầng cao'
+          : floor <= 5
+            ? 'Căn hộ khối đế tiện ích'
+            : 'Căn hộ tiêu chuẩn BlueMoon';
+
+      const apt = await prisma.apartment.upsert({
+        where: { apartmentCode },
+        update: {
+          floor,
+          area,
+          note,
+        },
+        create: {
+          apartmentCode,
+          floor,
+          area,
+          status: ApartmentStatus.TRONG,
+          note,
+        },
+      });
+
+      apartmentMap.set(apartmentCode, {
+        id: apt.id,
+        apartmentCode: apt.apartmentCode,
+        floor: apt.floor,
+        area: Number(apt.area),
+      });
+    }
   }
 
-  const roomByCode = new Map(rooms.map((r) => [r.roomCode, r]));
-
-  // 3. Tạo 5 cấu hình đơn giá chuẩn (FT-02)
+  // 3. 5 Danh mục đơn giá chuẩn chung cư
   const feeConfigsData = [
     {
+      code: 'PHI_QUAN_LY',
+      name: 'Phí quản lý chung cư',
+      unit: 'm²/tháng',
+      unitPrice: 7000,
+      calcType: 'PER_M2',
+      isFixedMonthly: true,
+    },
+    {
+      code: 'PHI_DICH_VU',
+      name: 'Phí dịch vụ chung cư',
+      unit: 'm²/tháng',
+      unitPrice: 3000,
+      calcType: 'PER_M2',
+      isFixedMonthly: true,
+    },
+    {
       code: 'DIEN',
-      name: 'Tiền điện',
+      name: 'Tiền điện sinh hoạt',
       unit: 'kWh',
-      unitPrice: 3800,
+      unitPrice: 3500,
+      calcType: 'METER',
       isFixedMonthly: false,
     },
     {
       code: 'NUOC',
-      name: 'Tiền nước',
+      name: 'Tiền nước sạch',
       unit: 'm³',
-      unitPrice: 20000,
+      unitPrice: 15000,
+      calcType: 'METER',
       isFixedMonthly: false,
     },
     {
-      code: 'DICH_VU',
-      name: 'Phí dịch vụ vệ sinh',
-      unit: 'phòng/tháng',
-      unitPrice: 100000,
-      isFixedMonthly: true,
-    },
-    {
-      code: 'INTERNET',
-      name: 'Internet',
-      unit: 'phòng/tháng',
-      unitPrice: 150000,
-      isFixedMonthly: true,
-    },
-    {
       code: 'GUI_XE',
-      name: 'Gửi xe',
-      unit: 'xe/tháng',
-      unitPrice: 70000,
+      name: 'Phí gửi xe',
+      unit: 'hộ/tháng',
+      unitPrice: 120000,
+      calcType: 'FIXED',
       isFixedMonthly: true,
     },
   ];
@@ -221,414 +171,944 @@ async function main() {
         name: cfg.name,
         unit: cfg.unit,
         unitPrice: cfg.unitPrice,
+        calcType: cfg.calcType,
         isFixedMonthly: cfg.isFixedMonthly,
       },
-      create: {
-        code: cfg.code,
-        name: cfg.name,
-        unit: cfg.unit,
-        unitPrice: cfg.unitPrice,
-        isFixedMonthly: cfg.isFixedMonthly,
-      },
+      create: cfg,
     });
   }
 
-  // 4. Tạo 10 khách thuê mẫu (FT-03) gồm người thuê chính, người ở cùng và khách đã trả phòng
-  const tenantsData: Array<{
-    roomCode: string;
-    fullName: string;
-    cccd: string;
+  // 4. 15 Hộ gia đình mẫu (CHINH_CHU & THUE_NHA) + đồng bộ Apartment.status
+  const householdsSpec: Array<{
+    householdCode: string;
+    apartmentCode: string;
+    headName: string;
     phone: string;
-    backupPhone?: string;
-    permanentAddress: string;
-    startDate: Date;
-    isPrimary: boolean;
-    isActive: boolean;
+    type: HouseholdType;
+    moveInDate: string;
   }> = [
     {
-      roomCode: 'P102',
-      fullName: 'Nguyễn Minh Anh',
-      cccd: '001198001001',
-      phone: '0912001001',
-      backupPhone: '0988001001',
-      permanentAddress: 'Xã Hải Bối, Đông Anh, Hà Nội',
-      startDate: new Date('2025-09-01'),
-      isPrimary: true,
-      isActive: true,
+      householdCode: 'HH-0101',
+      apartmentCode: 'P0101',
+      headName: 'Nguyễn Văn Hùng',
+      phone: '0912001101',
+      type: HouseholdType.CHINH_CHU,
+      moveInDate: '2024-03-15',
     },
     {
-      roomCode: 'P102',
-      fullName: 'Lê Thảo Vy',
-      cccd: '001199001002',
-      phone: '0912001002',
-      permanentAddress: 'Phường Lam Sơn, TP. Thanh Hóa',
-      startDate: new Date('2025-09-01'),
-      isPrimary: false,
-      isActive: true,
+      householdCode: 'HH-0102',
+      apartmentCode: 'P0102',
+      headName: 'Trần Thị Mai Lan',
+      phone: '0912001102',
+      type: HouseholdType.THUE_NHA,
+      moveInDate: '2025-08-01',
     },
     {
-      roomCode: 'P205',
-      fullName: 'Trần Quốc Bảo',
-      cccd: '001095002001',
-      phone: '0903002001',
-      backupPhone: '0977002001',
-      permanentAddress: 'TP. Nam Định, Tỉnh Nam Định',
-      startDate: new Date('2026-01-15'),
-      isPrimary: true,
-      isActive: true,
+      householdCode: 'HH-0201',
+      apartmentCode: 'P0201',
+      headName: 'Lê Hoàng Nam',
+      phone: '0912002201',
+      type: HouseholdType.CHINH_CHU,
+      moveInDate: '2024-05-20',
     },
     {
-      roomCode: 'P205',
-      fullName: 'Trần Gia Huy',
-      cccd: '001097002002',
-      phone: '0903002002',
-      permanentAddress: 'TP. Nam Định, Tỉnh Nam Định',
-      startDate: new Date('2026-02-01'),
-      isPrimary: false,
-      isActive: true,
+      householdCode: 'HH-0302',
+      apartmentCode: 'P0302',
+      headName: 'Phạm Minh Đức',
+      phone: '0912003302',
+      type: HouseholdType.CHINH_CHU,
+      moveInDate: '2024-06-10',
     },
     {
-      roomCode: 'B201',
-      fullName: 'Phạm Hoàng Nam',
-      cccd: '001096003001',
-      phone: '0987003001',
-      permanentAddress: 'Phường Lê Lợi, TP. Bắc Giang',
-      startDate: new Date('2025-11-10'),
-      isPrimary: true,
-      isActive: true,
+      householdCode: 'HH-0501',
+      apartmentCode: 'P0501',
+      headName: 'Vũ Thị Thu Hà',
+      phone: '0912005501',
+      type: HouseholdType.THUE_NHA,
+      moveInDate: '2025-11-12',
     },
     {
-      roomCode: 'B201',
-      fullName: 'Đỗ Thu Hà',
-      cccd: '001197003002',
-      phone: '0987003002',
-      backupPhone: '0918003002',
-      permanentAddress: 'Phường Quang Trung, TP. Hải Dương',
-      startDate: new Date('2025-11-10'),
-      isPrimary: false,
-      isActive: true,
+      householdCode: 'HH-0702',
+      apartmentCode: 'P0702',
+      headName: 'Đặng Quốc Bảo',
+      phone: '0912007702',
+      type: HouseholdType.CHINH_CHU,
+      moveInDate: '2024-08-18',
     },
     {
-      roomCode: 'B506',
-      fullName: 'Vũ Thị Hương',
-      cccd: '001194004001',
-      phone: '0936004001',
-      permanentAddress: 'Huyện Giao Thủy, Tỉnh Nam Định',
-      startDate: new Date('2026-03-01'),
-      isPrimary: true,
-      isActive: true,
+      householdCode: 'HH-1001',
+      apartmentCode: 'P1001',
+      headName: 'Bùi Thị Ngọc Ánh',
+      phone: '0912010001',
+      type: HouseholdType.CHINH_CHU,
+      moveInDate: '2024-09-01',
     },
     {
-      roomCode: 'C103',
-      fullName: 'Đặng Văn Hùng',
-      cccd: '001092005001',
-      phone: '0945005001',
-      backupPhone: '0905005001',
-      permanentAddress: 'TP. Vinh, Tỉnh Nghệ An',
-      startDate: new Date('2026-04-20'),
-      isPrimary: true,
-      isActive: true,
+      householdCode: 'HH-1202',
+      apartmentCode: 'P1202',
+      headName: 'Hoàng Văn Khánh',
+      phone: '0912012002',
+      type: HouseholdType.THUE_NHA,
+      moveInDate: '2026-01-10',
     },
     {
-      roomCode: 'C601',
-      fullName: 'Hoàng Anh Tuấn',
-      cccd: '001093006001',
-      phone: '0968006001',
-      permanentAddress: 'Phường Gia Cẩm, TP. Việt Trì, Phú Thọ',
-      startDate: new Date('2026-05-05'),
-      isPrimary: true,
-      isActive: true,
+      householdCode: 'HH-1501',
+      apartmentCode: 'P1501',
+      headName: 'Ngô Thanh Tùng',
+      phone: '0912015001',
+      type: HouseholdType.CHINH_CHU,
+      moveInDate: '2024-11-05',
     },
     {
-      roomCode: 'P101',
-      fullName: 'Ngô Minh Đức',
-      cccd: '036091007001',
-      phone: '0919007001',
-      permanentAddress: 'TP. Ninh Bình, Tỉnh Ninh Bình',
-      startDate: new Date('2024-06-01'),
-      isPrimary: false,
-      isActive: false,
+      householdCode: 'HH-1802',
+      apartmentCode: 'P1802',
+      headName: 'Đỗ Thị Kim Oanh',
+      phone: '0912018002',
+      type: HouseholdType.CHINH_CHU,
+      moveInDate: '2025-01-22',
+    },
+    {
+      householdCode: 'HH-2001',
+      apartmentCode: 'P2001',
+      headName: 'Phan Anh Dũng',
+      phone: '0912020001',
+      type: HouseholdType.THUE_NHA,
+      moveInDate: '2026-02-15',
+    },
+    {
+      householdCode: 'HH-2202',
+      apartmentCode: 'P2202',
+      headName: 'Lý Thị Hương Giang',
+      phone: '0912022002',
+      type: HouseholdType.CHINH_CHU,
+      moveInDate: '2025-03-14',
+    },
+    {
+      householdCode: 'HH-2501',
+      apartmentCode: 'P2501',
+      headName: 'Nguyễn Quang Huy',
+      phone: '0912025001',
+      type: HouseholdType.CHINH_CHU,
+      moveInDate: '2025-04-09',
+    },
+    {
+      householdCode: 'HH-2802',
+      apartmentCode: 'P2802',
+      headName: 'Trịnh Bảo Ngọc',
+      phone: '0912028002',
+      type: HouseholdType.THUE_NHA,
+      moveInDate: '2026-03-01',
+    },
+    {
+      householdCode: 'HH-3001',
+      apartmentCode: 'P3001',
+      headName: 'Vương Đình Long',
+      phone: '0912030001',
+      type: HouseholdType.CHINH_CHU,
+      moveInDate: '2024-01-20',
     },
   ];
 
-  for (const tenant of tenantsData) {
-    const room = roomByCode.get(tenant.roomCode);
-    if (!room) continue;
+  const householdMap = new Map<
+    string,
+    { id: number; householdCode: string; apartmentId: number; apartmentCode: string; area: number }
+  >();
 
-    await prisma.tenant.upsert({
-      where: { cccd: tenant.cccd },
+  for (const spec of householdsSpec) {
+    const apt = apartmentMap.get(spec.apartmentCode);
+    if (!apt) continue;
+
+    const hh = await prisma.household.upsert({
+      where: { householdCode: spec.householdCode },
       update: {
-        roomId: room.id,
-        fullName: tenant.fullName,
-        phone: tenant.phone,
-        backupPhone: tenant.backupPhone ?? null,
-        permanentAddress: tenant.permanentAddress,
-        startDate: tenant.startDate,
-        isPrimary: tenant.isPrimary,
-        isActive: tenant.isActive,
+        apartmentId: apt.id,
+        headName: spec.headName,
+        phone: spec.phone,
+        type: spec.type,
+        moveInDate: new Date(spec.moveInDate),
+        isActive: true,
       },
       create: {
-        roomId: room.id,
-        fullName: tenant.fullName,
-        cccd: tenant.cccd,
-        phone: tenant.phone,
-        backupPhone: tenant.backupPhone ?? null,
-        permanentAddress: tenant.permanentAddress,
-        startDate: tenant.startDate,
-        isPrimary: tenant.isPrimary,
-        isActive: tenant.isActive,
+        householdCode: spec.householdCode,
+        apartmentId: apt.id,
+        headName: spec.headName,
+        phone: spec.phone,
+        type: spec.type,
+        moveInDate: new Date(spec.moveInDate),
+        isActive: true,
       },
     });
-  }
 
-  // 5. Đồng bộ lại trạng thái phòng dựa trên số lượng khách thuê đang ở
-  const rentedRooms: Array<{ id: number; roomCode: string; basePrice: number }> = [];
-  for (const room of rooms) {
-    const activeCount = await prisma.tenant.count({
-      where: { roomId: room.id, isActive: true },
-    });
-    const updatedRoom = await prisma.room.update({
-      where: { id: room.id },
+    await prisma.apartment.update({
+      where: { id: apt.id },
       data: {
-        status: activeCount > 0 ? RoomStatus.DA_CHO_THUE : RoomStatus.CON_TRONG,
+        status:
+          spec.type === HouseholdType.CHINH_CHU
+            ? ApartmentStatus.CHINH_CHU
+            : ApartmentStatus.CHO_THUE,
       },
-      select: { id: true, roomCode: true, basePrice: true, status: true },
     });
-    if (updatedRoom.status === RoomStatus.DA_CHO_THUE) {
-      rentedRooms.push({
-        id: updatedRoom.id,
-        roomCode: updatedRoom.roomCode,
-        basePrice: Number(updatedRoom.basePrice),
-      });
-    }
+
+    householdMap.set(spec.householdCode, {
+      id: hh.id,
+      householdCode: hh.householdCode,
+      apartmentId: apt.id,
+      apartmentCode: apt.apartmentCode,
+      area: apt.area,
+    });
   }
 
-  // 6. Tạo hóa đơn mẫu cho 2 tháng gần nhất đối với các phòng đang cho thuê (FT-04 & FT-05)
+  // 5. 35 Cư dân phân bổ vào 15 hộ gia đình (15 Chủ hộ + 20 Thành viên)
+  const residentsSpec: Array<{
+    householdCode: string;
+    fullName: string;
+    dob: string;
+    gender: string;
+    cccd: string;
+    phone: string | null;
+    backupPhone?: string | null;
+    permanentAddress: string;
+    relationship: string;
+    residenceType: ResidenceType;
+    startDate: string;
+    isHead: boolean;
+  }> = [
+    // HH-0101 (3 người - CHINH_CHU)
+    {
+      householdCode: 'HH-0101',
+      fullName: 'Nguyễn Văn Hùng',
+      dob: '1985-04-12',
+      gender: 'Nam',
+      cccd: '001085001101',
+      phone: '0912001101',
+      backupPhone: '0988001101',
+      permanentAddress: 'P0101 Chung cư BlueMoon, Hà Đông, Hà Nội',
+      relationship: 'Chủ hộ',
+      residenceType: ResidenceType.THUONG_TRU,
+      startDate: '2024-03-15',
+      isHead: true,
+    },
+    {
+      householdCode: 'HH-0101',
+      fullName: 'Phạm Thị Lan Hương',
+      dob: '1987-09-21',
+      gender: 'Nữ',
+      cccd: '001187001102',
+      phone: '0913001102',
+      permanentAddress: 'P0101 Chung cư BlueMoon, Hà Đông, Hà Nội',
+      relationship: 'Vợ/Chồng',
+      residenceType: ResidenceType.THUONG_TRU,
+      startDate: '2024-03-15',
+      isHead: false,
+    },
+    {
+      householdCode: 'HH-0101',
+      fullName: 'Nguyễn Minh Quân',
+      dob: '2012-06-05',
+      gender: 'Nam',
+      cccd: '001212001103',
+      phone: null,
+      permanentAddress: 'P0101 Chung cư BlueMoon, Hà Đông, Hà Nội',
+      relationship: 'Con',
+      residenceType: ResidenceType.THUONG_TRU,
+      startDate: '2024-03-15',
+      isHead: false,
+    },
+    // HH-0102 (2 người - THUE_NHA)
+    {
+      householdCode: 'HH-0102',
+      fullName: 'Trần Thị Mai Lan',
+      dob: '1995-11-18',
+      gender: 'Nữ',
+      cccd: '034195001102',
+      phone: '0912001102',
+      backupPhone: '0987001102',
+      permanentAddress: 'Phường Tiền Phong, TP. Thái Bình, Thái Bình',
+      relationship: 'Chủ hộ',
+      residenceType: ResidenceType.TAM_TRU,
+      startDate: '2025-08-01',
+      isHead: true,
+    },
+    {
+      householdCode: 'HH-0102',
+      fullName: 'Trần Thị Thùy Linh',
+      dob: '1999-02-14',
+      gender: 'Nữ',
+      cccd: '034199001103',
+      phone: '0914001103',
+      permanentAddress: 'Phường Tiền Phong, TP. Thái Bình, Thái Bình',
+      relationship: 'Người thuê',
+      residenceType: ResidenceType.TAM_TRU,
+      startDate: '2025-08-01',
+      isHead: false,
+    },
+    // HH-0201 (3 người)
+    {
+      householdCode: 'HH-0201',
+      fullName: 'Lê Hoàng Nam',
+      dob: '1982-08-03',
+      gender: 'Nam',
+      cccd: '001082002201',
+      phone: '0912002201',
+      permanentAddress: 'P0201 Chung cư BlueMoon, Hà Đông, Hà Nội',
+      relationship: 'Chủ hộ',
+      residenceType: ResidenceType.THUONG_TRU,
+      startDate: '2024-05-20',
+      isHead: true,
+    },
+    {
+      householdCode: 'HH-0201',
+      fullName: 'Nguyễn Thị Kim Dung',
+      dob: '1985-12-11',
+      gender: 'Nữ',
+      cccd: '001185002202',
+      phone: '0915002202',
+      permanentAddress: 'P0201 Chung cư BlueMoon, Hà Đông, Hà Nội',
+      relationship: 'Vợ/Chồng',
+      residenceType: ResidenceType.THUONG_TRU,
+      startDate: '2024-05-20',
+      isHead: false,
+    },
+    {
+      householdCode: 'HH-0201',
+      fullName: 'Lê Bảo An',
+      dob: '2015-03-27',
+      gender: 'Nữ',
+      cccd: '001315002203',
+      phone: null,
+      permanentAddress: 'P0201 Chung cư BlueMoon, Hà Đông, Hà Nội',
+      relationship: 'Con',
+      residenceType: ResidenceType.THUONG_TRU,
+      startDate: '2024-05-20',
+      isHead: false,
+    },
+    // HH-0302 (2 người)
+    {
+      householdCode: 'HH-0302',
+      fullName: 'Phạm Minh Đức',
+      dob: '1990-01-19',
+      gender: 'Nam',
+      cccd: '001090003302',
+      phone: '0912003302',
+      permanentAddress: 'P0302 Chung cư BlueMoon, Hà Đông, Hà Nội',
+      relationship: 'Chủ hộ',
+      residenceType: ResidenceType.THUONG_TRU,
+      startDate: '2024-06-10',
+      isHead: true,
+    },
+    {
+      householdCode: 'HH-0302',
+      fullName: 'Vũ Ngọc Diệp',
+      dob: '1992-07-08',
+      gender: 'Nữ',
+      cccd: '001192003303',
+      phone: '0916003303',
+      permanentAddress: 'P0302 Chung cư BlueMoon, Hà Đông, Hà Nội',
+      relationship: 'Vợ/Chồng',
+      residenceType: ResidenceType.THUONG_TRU,
+      startDate: '2024-06-10',
+      isHead: false,
+    },
+    // HH-0501 (2 người - THUE_NHA)
+    {
+      householdCode: 'HH-0501',
+      fullName: 'Vũ Thị Thu Hà',
+      dob: '1993-05-16',
+      gender: 'Nữ',
+      cccd: '036193005501',
+      phone: '0912005501',
+      permanentAddress: 'Xã Hải Bắc, Hải Hậu, Nam Định',
+      relationship: 'Chủ hộ',
+      residenceType: ResidenceType.TAM_TRU,
+      startDate: '2025-11-12',
+      isHead: true,
+    },
+    {
+      householdCode: 'HH-0501',
+      fullName: 'Nguyễn Thành Đạt',
+      dob: '1992-10-25',
+      gender: 'Nam',
+      cccd: '036092005502',
+      phone: '0917005502',
+      permanentAddress: 'Xã Hải Bắc, Hải Hậu, Nam Định',
+      relationship: 'Vợ/Chồng',
+      residenceType: ResidenceType.TAM_TRU,
+      startDate: '2025-11-12',
+      isHead: false,
+    },
+    // HH-0702 (3 người)
+    {
+      householdCode: 'HH-0702',
+      fullName: 'Đặng Quốc Bảo',
+      dob: '1979-03-30',
+      gender: 'Nam',
+      cccd: '001079007702',
+      phone: '0912007702',
+      permanentAddress: 'P0702 Chung cư BlueMoon, Hà Đông, Hà Nội',
+      relationship: 'Chủ hộ',
+      residenceType: ResidenceType.THUONG_TRU,
+      startDate: '2024-08-18',
+      isHead: true,
+    },
+    {
+      householdCode: 'HH-0702',
+      fullName: 'Lê Thị Thanh Tâm',
+      dob: '1983-06-14',
+      gender: 'Nữ',
+      cccd: '001183007703',
+      phone: '0918007703',
+      permanentAddress: 'P0702 Chung cư BlueMoon, Hà Đông, Hà Nội',
+      relationship: 'Vợ/Chồng',
+      residenceType: ResidenceType.THUONG_TRU,
+      startDate: '2024-08-18',
+      isHead: false,
+    },
+    {
+      householdCode: 'HH-0702',
+      fullName: 'Đặng Thị Minh Châu',
+      dob: '2009-11-02',
+      gender: 'Nữ',
+      cccd: '001309007704',
+      phone: null,
+      permanentAddress: 'P0702 Chung cư BlueMoon, Hà Đông, Hà Nội',
+      relationship: 'Con',
+      residenceType: ResidenceType.THUONG_TRU,
+      startDate: '2024-08-18',
+      isHead: false,
+    },
+    // HH-1001 (2 người)
+    {
+      householdCode: 'HH-1001',
+      fullName: 'Bùi Thị Ngọc Ánh',
+      dob: '1988-09-09',
+      gender: 'Nữ',
+      cccd: '001188010001',
+      phone: '0912010001',
+      permanentAddress: 'P1001 Chung cư BlueMoon, Hà Đông, Hà Nội',
+      relationship: 'Chủ hộ',
+      residenceType: ResidenceType.THUONG_TRU,
+      startDate: '2024-09-01',
+      isHead: true,
+    },
+    {
+      householdCode: 'HH-1001',
+      fullName: 'Bùi Văn Hải',
+      dob: '1960-02-15',
+      gender: 'Nam',
+      cccd: '001060010002',
+      phone: '0919010002',
+      permanentAddress: 'P1001 Chung cư BlueMoon, Hà Đông, Hà Nội',
+      relationship: 'Bố/Mẹ',
+      residenceType: ResidenceType.THUONG_TRU,
+      startDate: '2024-09-01',
+      isHead: false,
+    },
+    // HH-1202 (2 người - THUE_NHA)
+    {
+      householdCode: 'HH-1202',
+      fullName: 'Hoàng Văn Khánh',
+      dob: '1996-07-22',
+      gender: 'Nam',
+      cccd: '030096012002',
+      phone: '0912012002',
+      permanentAddress: 'Phường Lê Thanh Nghị, TP. Hải Dương',
+      relationship: 'Chủ hộ',
+      residenceType: ResidenceType.TAM_TRU,
+      startDate: '2026-01-10',
+      isHead: true,
+    },
+    {
+      householdCode: 'HH-1202',
+      fullName: 'Phạm Tiến Dũng',
+      dob: '1996-12-03',
+      gender: 'Nam',
+      cccd: '030096012003',
+      phone: '0911012003',
+      permanentAddress: 'Huyện Kinh Môn, Hải Dương',
+      relationship: 'Người thuê',
+      residenceType: ResidenceType.TAM_TRU,
+      startDate: '2026-01-10',
+      isHead: false,
+    },
+    // HH-1501 (3 người)
+    {
+      householdCode: 'HH-1501',
+      fullName: 'Ngô Thanh Tùng',
+      dob: '1986-04-04',
+      gender: 'Nam',
+      cccd: '001086015001',
+      phone: '0912015001',
+      permanentAddress: 'P1501 Chung cư BlueMoon, Hà Đông, Hà Nội',
+      relationship: 'Chủ hộ',
+      residenceType: ResidenceType.THUONG_TRU,
+      startDate: '2024-11-05',
+      isHead: true,
+    },
+    {
+      householdCode: 'HH-1501',
+      fullName: 'Trần Thu Trang',
+      dob: '1989-08-19',
+      gender: 'Nữ',
+      cccd: '001189015002',
+      phone: '0921015002',
+      permanentAddress: 'P1501 Chung cư BlueMoon, Hà Đông, Hà Nội',
+      relationship: 'Vợ/Chồng',
+      residenceType: ResidenceType.THUONG_TRU,
+      startDate: '2024-11-05',
+      isHead: false,
+    },
+    {
+      householdCode: 'HH-1501',
+      fullName: 'Ngô Gia Bảo',
+      dob: '2016-05-12',
+      gender: 'Nam',
+      cccd: '001216015003',
+      phone: null,
+      permanentAddress: 'P1501 Chung cư BlueMoon, Hà Đông, Hà Nội',
+      relationship: 'Con',
+      residenceType: ResidenceType.THUONG_TRU,
+      startDate: '2024-11-05',
+      isHead: false,
+    },
+    // HH-1802 (2 người)
+    {
+      householdCode: 'HH-1802',
+      fullName: 'Đỗ Thị Kim Oanh',
+      dob: '1984-10-10',
+      gender: 'Nữ',
+      cccd: '001184018002',
+      phone: '0912018002',
+      permanentAddress: 'P1802 Chung cư BlueMoon, Hà Đông, Hà Nội',
+      relationship: 'Chủ hộ',
+      residenceType: ResidenceType.THUONG_TRU,
+      startDate: '2025-01-22',
+      isHead: true,
+    },
+    {
+      householdCode: 'HH-1802',
+      fullName: 'Lê Minh Hiếu',
+      dob: '2005-09-14',
+      gender: 'Nam',
+      cccd: '001205018003',
+      phone: '0922018003',
+      permanentAddress: 'P1802 Chung cư BlueMoon, Hà Đông, Hà Nội',
+      relationship: 'Con',
+      residenceType: ResidenceType.THUONG_TRU,
+      startDate: '2025-01-22',
+      isHead: false,
+    },
+    // HH-2001 (2 người - THUE_NHA)
+    {
+      householdCode: 'HH-2001',
+      fullName: 'Phan Anh Dũng',
+      dob: '1994-03-11',
+      gender: 'Nam',
+      cccd: '040094020001',
+      phone: '0912020001',
+      permanentAddress: 'TP. Vinh, Nghệ An',
+      relationship: 'Chủ hộ',
+      residenceType: ResidenceType.TAM_TRU,
+      startDate: '2026-02-15',
+      isHead: true,
+    },
+    {
+      householdCode: 'HH-2001',
+      fullName: 'Nguyễn Thị Thảo Vy',
+      dob: '1995-06-28',
+      gender: 'Nữ',
+      cccd: '040195020002',
+      phone: '0923020002',
+      permanentAddress: 'TP. Vinh, Nghệ An',
+      relationship: 'Vợ/Chồng',
+      residenceType: ResidenceType.TAM_TRU,
+      startDate: '2026-02-15',
+      isHead: false,
+    },
+    // HH-2202 (2 người)
+    {
+      householdCode: 'HH-2202',
+      fullName: 'Lý Thị Hương Giang',
+      dob: '1991-01-25',
+      gender: 'Nữ',
+      cccd: '001191022002',
+      phone: '0912022002',
+      permanentAddress: 'P2202 Chung cư BlueMoon, Hà Đông, Hà Nội',
+      relationship: 'Chủ hộ',
+      residenceType: ResidenceType.THUONG_TRU,
+      startDate: '2025-03-14',
+      isHead: true,
+    },
+    {
+      householdCode: 'HH-2202',
+      fullName: 'Chu Văn Toàn',
+      dob: '1990-05-07',
+      gender: 'Nam',
+      cccd: '001090022003',
+      phone: '0924022003',
+      permanentAddress: 'P2202 Chung cư BlueMoon, Hà Đông, Hà Nội',
+      relationship: 'Vợ/Chồng',
+      residenceType: ResidenceType.THUONG_TRU,
+      startDate: '2025-03-14',
+      isHead: false,
+    },
+    // HH-2501 (3 người)
+    {
+      householdCode: 'HH-2501',
+      fullName: 'Nguyễn Quang Huy',
+      dob: '1983-11-17',
+      gender: 'Nam',
+      cccd: '001083025001',
+      phone: '0912025001',
+      permanentAddress: 'P2501 Chung cư BlueMoon, Hà Đông, Hà Nội',
+      relationship: 'Chủ hộ',
+      residenceType: ResidenceType.THUONG_TRU,
+      startDate: '2025-04-09',
+      isHead: true,
+    },
+    {
+      householdCode: 'HH-2501',
+      fullName: 'Đinh Thị Hồng Nhung',
+      dob: '1986-04-20',
+      gender: 'Nữ',
+      cccd: '001186025002',
+      phone: '0925025002',
+      permanentAddress: 'P2501 Chung cư BlueMoon, Hà Đông, Hà Nội',
+      relationship: 'Vợ/Chồng',
+      residenceType: ResidenceType.THUONG_TRU,
+      startDate: '2025-04-09',
+      isHead: false,
+    },
+    {
+      householdCode: 'HH-2501',
+      fullName: 'Nguyễn Hà My',
+      dob: '2014-08-30',
+      gender: 'Nữ',
+      cccd: '001314025003',
+      phone: null,
+      permanentAddress: 'P2501 Chung cư BlueMoon, Hà Đông, Hà Nội',
+      relationship: 'Con',
+      residenceType: ResidenceType.THUONG_TRU,
+      startDate: '2025-04-09',
+      isHead: false,
+    },
+    // HH-2802 (2 người - THUE_NHA)
+    {
+      householdCode: 'HH-2802',
+      fullName: 'Trịnh Bảo Ngọc',
+      dob: '1997-02-02',
+      gender: 'Nữ',
+      cccd: '038197028002',
+      phone: '0912028002',
+      permanentAddress: 'TP. Thanh Hóa, Thanh Hóa',
+      relationship: 'Chủ hộ',
+      residenceType: ResidenceType.TAM_TRU,
+      startDate: '2026-03-01',
+      isHead: true,
+    },
+    {
+      householdCode: 'HH-2802',
+      fullName: 'Lê Minh Anh',
+      dob: '1998-09-12',
+      gender: 'Nữ',
+      cccd: '038198028003',
+      phone: '0926028003',
+      permanentAddress: 'TP. Thanh Hóa, Thanh Hóa',
+      relationship: 'Người thuê',
+      residenceType: ResidenceType.TAM_TRU,
+      startDate: '2026-03-01',
+      isHead: false,
+    },
+    // HH-3001 (2 người - Penthouse)
+    {
+      householdCode: 'HH-3001',
+      fullName: 'Vương Đình Long',
+      dob: '1976-12-01',
+      gender: 'Nam',
+      cccd: '001076030001',
+      phone: '0912030001',
+      permanentAddress: 'P3001 Chung cư BlueMoon, Hà Đông, Hà Nội',
+      relationship: 'Chủ hộ',
+      residenceType: ResidenceType.THUONG_TRU,
+      startDate: '2024-01-20',
+      isHead: true,
+    },
+    {
+      householdCode: 'HH-3001',
+      fullName: 'Nguyễn Thanh Bình',
+      dob: '1978-05-19',
+      gender: 'Nữ',
+      cccd: '001178030002',
+      phone: '0927030002',
+      permanentAddress: 'P3001 Chung cư BlueMoon, Hà Đông, Hà Nội',
+      relationship: 'Vợ/Chồng',
+      residenceType: ResidenceType.THUONG_TRU,
+      startDate: '2024-01-20',
+      isHead: false,
+    },
+  ];
+
+  const residentByCccd = new Map<
+    string,
+    { id: number; fullName: string; phone: string | null }
+  >();
+
+  for (const r of residentsSpec) {
+    const hh = householdMap.get(r.householdCode);
+    if (!hh) continue;
+
+    const saved = await prisma.resident.upsert({
+      where: { cccd: r.cccd },
+      update: {
+        householdId: hh.id,
+        fullName: r.fullName,
+        dob: new Date(r.dob),
+        gender: r.gender,
+        phone: r.phone,
+        backupPhone: r.backupPhone ?? null,
+        permanentAddress: r.permanentAddress,
+        relationship: r.relationship,
+        residenceType: r.residenceType,
+        startDate: new Date(r.startDate),
+        isHead: r.isHead,
+        isActive: true,
+      },
+      create: {
+        householdId: hh.id,
+        fullName: r.fullName,
+        dob: new Date(r.dob),
+        gender: r.gender,
+        cccd: r.cccd,
+        phone: r.phone,
+        backupPhone: r.backupPhone ?? null,
+        permanentAddress: r.permanentAddress,
+        relationship: r.relationship,
+        residenceType: r.residenceType,
+        startDate: new Date(r.startDate),
+        isHead: r.isHead,
+        isActive: true,
+      },
+    });
+
+    residentByCccd.set(r.cccd, {
+      id: saved.id,
+      fullName: saved.fullName,
+      phone: saved.phone,
+    });
+  }
+
+  // 6. 2 tài khoản Cư dân mẫu (RESIDENT) liên kết residentId
+  const res1 = residentByCccd.get('001085001101');
+  if (res1) {
+    await prisma.user.upsert({
+      where: { username: 'resident1' },
+      update: {
+        passwordHash: residentPasswordHash,
+        fullName: res1.fullName,
+        phone: res1.phone,
+        role: Role.RESIDENT,
+        isActive: true,
+        residentId: res1.id,
+      },
+      create: {
+        username: 'resident1',
+        passwordHash: residentPasswordHash,
+        fullName: res1.fullName,
+        phone: res1.phone,
+        role: Role.RESIDENT,
+        isActive: true,
+        residentId: res1.id,
+      },
+    });
+  }
+
+  const res2 = residentByCccd.get('034195001102');
+  if (res2) {
+    await prisma.user.upsert({
+      where: { username: 'resident2' },
+      update: {
+        passwordHash: residentPasswordHash,
+        fullName: res2.fullName,
+        phone: res2.phone,
+        role: Role.RESIDENT,
+        isActive: true,
+        residentId: res2.id,
+      },
+      create: {
+        username: 'resident2',
+        passwordHash: residentPasswordHash,
+        fullName: res2.fullName,
+        phone: res2.phone,
+        role: Role.RESIDENT,
+        isActive: true,
+        residentId: res2.id,
+      },
+    });
+  }
+
+  // 7. Hóa đơn 2 tháng gần nhất cho 15 căn hộ đang có hộ sinh sống
   const now = new Date();
   const currMonth = now.getMonth() + 1;
   const currYear = now.getFullYear();
-  const prevMonth = currMonth === 1 ? 12 : currMonth - 1;
-  const prevYear = currMonth === 1 ? currYear - 1 : currYear;
+  const prev = getPreviousPeriod(currMonth, currYear);
 
-  const electricUnitPrice = 3800;
-  const waterUnitPrice = 20000;
-  const fixedItemsSnapshot = [
-    { code: 'DICH_VU', name: 'Phí dịch vụ vệ sinh', unit: 'phòng/tháng', unitPrice: 100000 },
-    { code: 'INTERNET', name: 'Internet', unit: 'phòng/tháng', unitPrice: 150000 },
-    { code: 'GUI_XE', name: 'Gửi xe', unit: 'xe/tháng', unitPrice: 70000 },
-  ];
-  const fixedFeeTotal = fixedItemsSnapshot.reduce((sum, item) => sum + item.unitPrice, 0);
-  const fixedFeeDetails = JSON.stringify(fixedItemsSnapshot);
+  const householdsList = Array.from(householdMap.values());
+  for (let i = 0; i < householdsList.length; i += 1) {
+    const hh = householdsList[i];
+    const managementFee = Math.round(hh.area * 10000);
+    const parkingFee = 120000;
+    const fixedFeeTotal = parkingFee;
+    const fixedFeeDetails = JSON.stringify([
+      {
+        code: 'GUI_XE',
+        name: 'Phí gửi xe',
+        unit: 'hộ/tháng',
+        unitPrice: 120000,
+        calcType: 'FIXED',
+        amount: parkingFee,
+      },
+    ]);
 
-  for (let idx = 0; idx < rentedRooms.length; idx++) {
-    const room = rentedRooms[idx];
+    const prevElecOld = 120 + i * 25;
+    const prevElecUsage = 140 + i * 10;
+    const prevElecNew = prevElecOld + prevElecUsage;
+    const prevElecTotal = prevElecUsage * 3500;
 
-    // Tháng trước (DA_THANH_TOAN, xen kẽ TIEN_MAT và CHUYEN_KHOAN)
-    const prevElectricOld = 100 + idx * 35;
-    const prevElectricNew = prevElectricOld + 85 + idx * 12;
-    const prevElectricUsage = prevElectricNew - prevElectricOld;
-    const prevElectricTotal = prevElectricUsage * electricUnitPrice;
+    const prevWaterOld = 18 + i * 3;
+    const prevWaterUsage = 10 + (i % 5);
+    const prevWaterNew = prevWaterOld + prevWaterUsage;
+    const prevWaterTotal = prevWaterUsage * 15000;
 
-    const prevWaterOld = 20 + idx * 6;
-    const prevWaterNew = prevWaterOld + 8 + idx;
-    const prevWaterUsage = prevWaterNew - prevWaterOld;
-    const prevWaterTotal = prevWaterUsage * waterUnitPrice;
-
-    const prevTotalAmount =
-      room.basePrice + prevElectricTotal + prevWaterTotal + fixedFeeTotal;
-    const prevInvoiceCode = `HD-${prevYear}${String(prevMonth).padStart(2, '0')}-${room.roomCode}`;
+    const prevTotal =
+      managementFee + prevElecTotal + prevWaterTotal + fixedFeeTotal;
+    const prevCode = `HD-${prev.year}${String(prev.month).padStart(2, '0')}-${hh.apartmentCode}`;
+    const prevDueDate = new Date(
+      `${prev.year}-${String(prev.month).padStart(2, '0')}-20`,
+    );
 
     await prisma.invoice.upsert({
       where: {
-        roomId_month_year: {
-          roomId: room.id,
-          month: prevMonth,
-          year: prevYear,
+        apartmentId_month_year: {
+          apartmentId: hh.apartmentId,
+          month: prev.month,
+          year: prev.year,
         },
       },
       update: {
-        invoiceCode: prevInvoiceCode,
-        roomPrice: room.basePrice,
-        electricOld: prevElectricOld,
-        electricNew: prevElectricNew,
-        electricUsage: prevElectricUsage,
-        electricUnitPrice,
-        electricTotal: prevElectricTotal,
-        waterOld: prevWaterOld,
-        waterNew: prevWaterNew,
-        waterUsage: prevWaterUsage,
-        waterUnitPrice,
-        waterTotal: prevWaterTotal,
+        householdId: hh.id,
+        managementFee,
+        areaSnapshot: hh.area,
         fixedFeeTotal,
         fixedFeeDetails,
-        totalAmount: prevTotalAmount,
-        dueDate: new Date(Date.UTC(prevYear, prevMonth - 1, 15)),
-        status: InvoiceStatus.DA_THANH_TOAN,
-        paymentMethod:
-          idx % 2 === 0 ? PaymentMethod.CHUYEN_KHOAN : PaymentMethod.TIEN_MAT,
-        paidAt: new Date(Date.UTC(prevYear, prevMonth - 1, 12, 10, 0, 0)),
+        totalAmount: prevTotal,
       },
       create: {
-        invoiceCode: prevInvoiceCode,
-        roomId: room.id,
-        month: prevMonth,
-        year: prevYear,
-        roomPrice: room.basePrice,
-        electricOld: prevElectricOld,
-        electricNew: prevElectricNew,
-        electricUsage: prevElectricUsage,
-        electricUnitPrice,
-        electricTotal: prevElectricTotal,
+        invoiceCode: prevCode,
+        apartmentId: hh.apartmentId,
+        householdId: hh.id,
+        month: prev.month,
+        year: prev.year,
+        managementFee,
+        areaSnapshot: hh.area,
+        electricOld: prevElecOld,
+        electricNew: prevElecNew,
+        electricUsage: prevElecUsage,
+        electricUnitPrice: 3500,
+        electricTotal: prevElecTotal,
         waterOld: prevWaterOld,
         waterNew: prevWaterNew,
         waterUsage: prevWaterUsage,
-        waterUnitPrice,
+        waterUnitPrice: 15000,
         waterTotal: prevWaterTotal,
         fixedFeeTotal,
         fixedFeeDetails,
-        totalAmount: prevTotalAmount,
-        dueDate: new Date(Date.UTC(prevYear, prevMonth - 1, 15)),
+        totalAmount: prevTotal,
+        dueDate: prevDueDate,
         status: InvoiceStatus.DA_THANH_TOAN,
         paymentMethod:
-          idx % 2 === 0 ? PaymentMethod.CHUYEN_KHOAN : PaymentMethod.TIEN_MAT,
-        paidAt: new Date(Date.UTC(prevYear, prevMonth - 1, 12, 10, 0, 0)),
+          i % 2 === 0 ? PaymentMethod.CHUYEN_KHOAN : PaymentMethod.TIEN_MAT,
+        paidAt: new Date(
+          `${prev.year}-${String(prev.month).padStart(2, '0')}-18T10:15:00Z`,
+        ),
       },
     });
 
-    // Tháng hiện tại (CHUA_THANH_TOAN, nối tiếp chỉ số mới tháng trước)
-    const currElectricOld = prevElectricNew;
-    const currElectricNew = currElectricOld + 92 + idx * 10;
-    const currElectricUsage = currElectricNew - currElectricOld;
-    const currElectricTotal = currElectricUsage * electricUnitPrice;
+    const currElecUsage = 155 + i * 12;
+    const currElecNew = prevElecNew + currElecUsage;
+    const currElecTotal = currElecUsage * 3500;
 
-    const currWaterOld = prevWaterNew;
-    const currWaterNew = currWaterOld + 9 + idx;
-    const currWaterUsage = currWaterNew - currWaterOld;
-    const currWaterTotal = currWaterUsage * waterUnitPrice;
+    const currWaterUsage = 11 + (i % 6);
+    const currWaterNew = prevWaterNew + currWaterUsage;
+    const currWaterTotal = currWaterUsage * 15000;
 
-    const currTotalAmount =
-      room.basePrice + currElectricTotal + currWaterTotal + fixedFeeTotal;
-    const currInvoiceCode = `HD-${currYear}${String(currMonth).padStart(2, '0')}-${room.roomCode}`;
+    const currTotal =
+      managementFee + currElecTotal + currWaterTotal + fixedFeeTotal;
+    const currCode = `HD-${currYear}${String(currMonth).padStart(2, '0')}-${hh.apartmentCode}`;
+    const isPaid = i < 6;
+    // Cho một số hộ chưa đóng bị quá hạn (hạn mùng 05) để kiểm thử báo cáo nợ đọng
+    const dueDay = i >= 6 && i < 10 ? '05' : '20';
+    const currDueDate = new Date(
+      `${currYear}-${String(currMonth).padStart(2, '0')}-${dueDay}`,
+    );
 
     await prisma.invoice.upsert({
       where: {
-        roomId_month_year: {
-          roomId: room.id,
+        apartmentId_month_year: {
+          apartmentId: hh.apartmentId,
           month: currMonth,
           year: currYear,
         },
       },
       update: {
-        invoiceCode: currInvoiceCode,
-        roomPrice: room.basePrice,
-        electricOld: currElectricOld,
-        electricNew: currElectricNew,
-        electricUsage: currElectricUsage,
-        electricUnitPrice,
-        electricTotal: currElectricTotal,
-        waterOld: currWaterOld,
-        waterNew: currWaterNew,
-        waterUsage: currWaterUsage,
-        waterUnitPrice,
-        waterTotal: currWaterTotal,
+        householdId: hh.id,
+        managementFee,
+        areaSnapshot: hh.area,
         fixedFeeTotal,
         fixedFeeDetails,
-        totalAmount: currTotalAmount,
-        dueDate: new Date(Date.UTC(currYear, currMonth - 1, 20)),
-        status: InvoiceStatus.CHUA_THANH_TOAN,
-        paymentMethod: null,
-        paidAt: null,
+        totalAmount: currTotal,
       },
       create: {
-        invoiceCode: currInvoiceCode,
-        roomId: room.id,
+        invoiceCode: currCode,
+        apartmentId: hh.apartmentId,
+        householdId: hh.id,
         month: currMonth,
         year: currYear,
-        roomPrice: room.basePrice,
-        electricOld: currElectricOld,
-        electricNew: currElectricNew,
-        electricUsage: currElectricUsage,
-        electricUnitPrice,
-        electricTotal: currElectricTotal,
-        waterOld: currWaterOld,
+        managementFee,
+        areaSnapshot: hh.area,
+        electricOld: prevElecNew,
+        electricNew: currElecNew,
+        electricUsage: currElecUsage,
+        electricUnitPrice: 3500,
+        electricTotal: currElecTotal,
+        waterOld: prevWaterNew,
         waterNew: currWaterNew,
         waterUsage: currWaterUsage,
-        waterUnitPrice,
+        waterUnitPrice: 15000,
         waterTotal: currWaterTotal,
         fixedFeeTotal,
         fixedFeeDetails,
-        totalAmount: currTotalAmount,
-        dueDate: new Date(Date.UTC(currYear, currMonth - 1, 20)),
-        status: InvoiceStatus.CHUA_THANH_TOAN,
-        paymentMethod: null,
-        paidAt: null,
+        totalAmount: currTotal,
+        dueDate: currDueDate,
+        status: isPaid
+          ? InvoiceStatus.DA_THANH_TOAN
+          : InvoiceStatus.CHUA_THANH_TOAN,
+        paymentMethod: isPaid
+          ? i % 2 === 0
+            ? PaymentMethod.CHUYEN_KHOAN
+            : PaymentMethod.TIEN_MAT
+          : null,
+        paidAt: isPaid ? new Date() : null,
       },
     });
   }
 
-  // 7. Tạo 2 tài khoản Khách thuê mẫu (tenant1 / Tenant@123 và tenant2 / Tenant@123) liên kết với 2 khách thuê đang ở
-  const tenantPasswordHash = await bcrypt.hash('Tenant@123', 10);
-  const tenant1Profile = await prisma.tenant.findUnique({
-    where: { cccd: '001198001001' },
-    select: { id: true, fullName: true, phone: true },
-  });
-  const tenant2Profile = await prisma.tenant.findUnique({
-    where: { cccd: '001095002001' },
-    select: { id: true, fullName: true, phone: true },
-  });
-
-  if (tenant1Profile) {
-    await prisma.user.upsert({
-      where: { username: 'tenant1' },
-      update: {
-        passwordHash: tenantPasswordHash,
-        fullName: tenant1Profile.fullName,
-        phone: tenant1Profile.phone,
-        role: Role.TENANT,
-        isActive: true,
-        tenantId: tenant1Profile.id,
-      },
-      create: {
-        username: 'tenant1',
-        passwordHash: tenantPasswordHash,
-        fullName: tenant1Profile.fullName,
-        phone: tenant1Profile.phone,
-        role: Role.TENANT,
-        isActive: true,
-        tenantId: tenant1Profile.id,
-      },
-    });
-  }
-
-  if (tenant2Profile) {
-    await prisma.user.upsert({
-      where: { username: 'tenant2' },
-      update: {
-        passwordHash: tenantPasswordHash,
-        fullName: tenant2Profile.fullName,
-        phone: tenant2Profile.phone,
-        role: Role.TENANT,
-        isActive: true,
-        tenantId: tenant2Profile.id,
-      },
-      create: {
-        username: 'tenant2',
-        passwordHash: tenantPasswordHash,
-        fullName: tenant2Profile.fullName,
-        phone: tenant2Profile.phone,
-        role: Role.TENANT,
-        isActive: true,
-        tenantId: tenant2Profile.id,
-      },
-    });
-  }
-
-  console.log('✅ Seed dữ liệu mẫu Nhà trọ BlueMoon hoàn tất!');
+  console.log(
+    '✅ Seed dữ liệu mẫu Khu chung cư BlueMoon 30 tầng hoàn tất (60 căn hộ, 15 hộ gia đình, 35 cư dân, 30 hóa đơn)!',
+  );
 }
 
 main()
-  .catch((e) => {
-    console.error('❌ Lỗi khi seed dữ liệu:', e);
+  .catch((error) => {
+    console.error('❌ Lỗi khi seed dữ liệu:', error);
     process.exit(1);
   })
   .finally(async () => {

@@ -16,15 +16,16 @@ const THIN_BORDER: Partial<ExcelJS.Borders> = {
   right: { style: 'thin' },
 };
 
-export interface RoomRevenueRow {
+export interface ApartmentRevenueRow {
   invoiceId: number;
   invoiceCode: string;
-  roomId: number;
-  roomCode: string;
-  address: string;
+  apartmentId: number;
+  apartmentCode: string;
   floor: number;
-  primaryTenantName: string | null;
-  roomPrice: number;
+  areaSnapshot: number;
+  householdCode: string | null;
+  headName: string | null;
+  managementFee: number;
   electricTotal: number;
   waterTotal: number;
   fixedFeeTotal: number;
@@ -34,16 +35,17 @@ export interface RoomRevenueRow {
   status: InvoiceStatus;
 }
 
-export interface TenantRevenueRow {
+export interface HouseholdRevenueRow {
   invoiceId: number;
   invoiceCode: string;
-  roomId: number;
-  tenantId: number;
-  fullName: string;
-  cccd: string;
+  apartmentId: number;
+  apartmentCode: string;
+  householdId: number;
+  householdCode: string;
+  headName: string;
+  cccd: string | null;
   phone: string;
-  roomCode: string;
-  occupantsCount: number;
+  residentsCount: number;
   totalAmount: number;
   paidAmount: number;
   debtAmount: number;
@@ -82,9 +84,6 @@ export class ReportsService {
     return `${dd}/${mm}/${yyyy} ${hh}:${min}`;
   }
 
-  /**
-   * Thống kê tổng quan doanh thu dự kiến, thực thu và công nợ theo kỳ tháng/năm.
-   */
   async getOverview(query: QueryReportPeriodDto) {
     const { month, year } = this.resolvePeriod(query);
 
@@ -123,9 +122,6 @@ export class ReportsService {
     };
   }
 
-  /**
-   * Dữ liệu biểu đồ doanh thu 12 tháng trong năm bằng 1 truy vấn groupBy tối ưu.
-   */
   async getMonthlyChart(query: QueryReportYearDto) {
     const year = this.resolveYear(query);
 
@@ -167,32 +163,37 @@ export class ReportsService {
     });
   }
 
-  /**
-   * Danh sách hóa đơn chưa thanh toán kèm số ngày quá hạn và thông tin liên hệ khách thuê.
-   */
   async getOverdueList() {
     const unpaidInvoices = await this.prisma.invoice.findMany({
       where: { status: InvoiceStatus.CHUA_THANH_TOAN },
       orderBy: [{ dueDate: 'asc' }, { id: 'asc' }],
       include: {
-        room: {
+        apartment: {
           select: {
             id: true,
-            roomCode: true,
-            address: true,
+            apartmentCode: true,
             floor: true,
-            basePrice: true,
+            area: true,
             status: true,
-            tenants: {
+          },
+        },
+        household: {
+          select: {
+            id: true,
+            householdCode: true,
+            headName: true,
+            phone: true,
+            type: true,
+            residents: {
               where: { isActive: true },
-              orderBy: [{ isPrimary: 'desc' }, { createdAt: 'asc' }],
+              orderBy: [{ isHead: 'desc' }, { createdAt: 'asc' }],
               select: {
                 id: true,
                 fullName: true,
                 cccd: true,
                 phone: true,
                 backupPhone: true,
-                isPrimary: true,
+                isHead: true,
                 startDate: true,
               },
             },
@@ -208,15 +209,22 @@ export class ReportsService {
           0,
           Math.floor((nowMs - new Date(invoice.dueDate).getTime()) / MS_PER_DAY),
         );
-        const { tenants, ...roomInfo } = invoice.room;
+        const residents = invoice.household?.residents ?? [];
+        const headResident = residents[0] ?? null;
+        const headName =
+          headResident?.fullName ?? invoice.household?.headName ?? null;
+        const phone =
+          headResident?.phone ?? invoice.household?.phone ?? null;
 
         return {
           id: invoice.id,
           invoiceCode: invoice.invoiceCode,
-          roomId: invoice.roomId,
+          apartmentId: invoice.apartmentId,
+          householdId: invoice.householdId,
           month: invoice.month,
           year: invoice.year,
-          roomPrice: Number(invoice.roomPrice),
+          managementFee: Number(invoice.managementFee),
+          areaSnapshot: Number(invoice.areaSnapshot),
           electricOld: invoice.electricOld,
           electricNew: invoice.electricNew,
           electricUsage: invoice.electricUsage,
@@ -234,12 +242,23 @@ export class ReportsService {
           createdAt: invoice.createdAt,
           overdueDays,
           isOverdue: overdueDays > 0,
-          room: {
-            ...roomInfo,
-            basePrice: Number(roomInfo.basePrice),
+          headName,
+          phone,
+          apartment: {
+            ...invoice.apartment,
+            area: Number(invoice.apartment.area),
           },
-          tenants,
-          primaryTenant: tenants[0] ?? null,
+          household: invoice.household
+            ? {
+                id: invoice.household.id,
+                householdCode: invoice.household.householdCode,
+                headName: invoice.household.headName,
+                phone: invoice.household.phone,
+                type: invoice.household.type,
+              }
+            : null,
+          residents,
+          headResident,
         };
       })
       .sort((a, b) => {
@@ -264,31 +283,39 @@ export class ReportsService {
     };
   }
 
-  /**
-   * Tổng hợp doanh thu chi tiết theo Phòng và theo Người thuê chính trong kỳ.
-   */
   async getBreakdown(query: QueryReportPeriodDto) {
     const { month, year } = this.resolvePeriod(query);
 
     const invoices = await this.prisma.invoice.findMany({
       where: { month, year },
-      orderBy: [{ room: { floor: 'asc' } }, { room: { roomCode: 'asc' } }],
+      orderBy: [
+        { apartment: { floor: 'asc' } },
+        { apartment: { apartmentCode: 'asc' } },
+      ],
       include: {
-        room: {
+        apartment: {
           select: {
             id: true,
-            roomCode: true,
-            address: true,
+            apartmentCode: true,
             floor: true,
-            tenants: {
+            area: true,
+          },
+        },
+        household: {
+          select: {
+            id: true,
+            householdCode: true,
+            headName: true,
+            phone: true,
+            residents: {
               where: { isActive: true },
-              orderBy: [{ isPrimary: 'desc' }, { createdAt: 'asc' }],
+              orderBy: [{ isHead: 'desc' }, { createdAt: 'asc' }],
               select: {
                 id: true,
                 fullName: true,
                 cccd: true,
                 phone: true,
-                isPrimary: true,
+                isHead: true,
               },
             },
           },
@@ -296,8 +323,8 @@ export class ReportsService {
       },
     });
 
-    const byRoom: RoomRevenueRow[] = [];
-    const byTenant: TenantRevenueRow[] = [];
+    const byApartment: ApartmentRevenueRow[] = [];
+    const byHousehold: HouseholdRevenueRow[] = [];
 
     let expectedRevenue = 0;
     let actualRevenue = 0;
@@ -313,19 +340,22 @@ export class ReportsService {
       actualRevenue += paidAmount;
       debtAmount += rowDebt;
 
-      const activeTenants = invoice.room.tenants;
-      const primaryTenant =
-        activeTenants.find((t) => t.isPrimary) ?? null;
+      const household = invoice.household;
+      const activeResidents = household?.residents ?? [];
+      const headResident = activeResidents.find((r) => r.isHead) ?? null;
+      const displayHeadName =
+        headResident?.fullName ?? household?.headName ?? null;
 
-      byRoom.push({
+      byApartment.push({
         invoiceId: invoice.id,
         invoiceCode: invoice.invoiceCode,
-        roomId: invoice.room.id,
-        roomCode: invoice.room.roomCode,
-        address: invoice.room.address,
-        floor: invoice.room.floor,
-        primaryTenantName: primaryTenant?.fullName ?? null,
-        roomPrice: Number(invoice.roomPrice),
+        apartmentId: invoice.apartment.id,
+        apartmentCode: invoice.apartment.apartmentCode,
+        floor: invoice.apartment.floor,
+        areaSnapshot: Number(invoice.areaSnapshot),
+        householdCode: household?.householdCode ?? null,
+        headName: displayHeadName,
+        managementFee: Number(invoice.managementFee),
         electricTotal: Number(invoice.electricTotal),
         waterTotal: Number(invoice.waterTotal),
         fixedFeeTotal: Number(invoice.fixedFeeTotal),
@@ -335,18 +365,18 @@ export class ReportsService {
         status: invoice.status,
       });
 
-      // Chỉ tổng hợp theo Người thuê chính (isPrimary: true) để không cộng trùng người ở cùng
-      if (primaryTenant) {
-        byTenant.push({
+      if (household) {
+        byHousehold.push({
           invoiceId: invoice.id,
           invoiceCode: invoice.invoiceCode,
-          roomId: invoice.room.id,
-          tenantId: primaryTenant.id,
-          fullName: primaryTenant.fullName,
-          cccd: primaryTenant.cccd,
-          phone: primaryTenant.phone,
-          roomCode: invoice.room.roomCode,
-          occupantsCount: activeTenants.length,
+          apartmentId: invoice.apartment.id,
+          apartmentCode: invoice.apartment.apartmentCode,
+          householdId: household.id,
+          householdCode: household.householdCode,
+          headName: displayHeadName ?? household.headName,
+          cccd: headResident?.cccd ?? null,
+          phone: headResident?.phone ?? household.phone,
+          residentsCount: activeResidents.length,
           totalAmount,
           paidAmount,
           debtAmount: rowDebt,
@@ -359,14 +389,14 @@ export class ReportsService {
       month,
       year,
       summary: {
-        roomCount: byRoom.length,
-        tenantCount: byTenant.length,
+        apartmentCount: byApartment.length,
+        householdCount: byHousehold.length,
         expectedRevenue,
         actualRevenue,
         debtAmount,
       },
-      byRoom,
-      byTenant,
+      byApartment,
+      byHousehold,
     };
   }
 
@@ -440,40 +470,37 @@ export class ReportsService {
     });
   }
 
-  /**
-   * Xuất báo cáo doanh thu Excel 2 Sheet (Theo phòng & Theo khách thuê chính).
-   */
   async exportMonthlyExcel(query: QueryReportPeriodDto): Promise<{
     buffer: Buffer;
     month: number;
     year: number;
   }> {
     const breakdown = await this.getBreakdown(query);
-    const { month, year, summary, byRoom, byTenant } = breakdown;
+    const { month, year, summary, byApartment, byHousehold } = breakdown;
     const monthLabel = `${String(month).padStart(2, '0')}/${year}`;
     const exportedAt = this.formatExportTimestamp();
 
     const workbook = new ExcelJS.Workbook();
-    workbook.creator = 'BlueMoon Motel Admin';
+    workbook.creator = 'BlueMoon Condominium Admin';
     workbook.created = new Date();
 
-    // Sheet 1: Doanh thu theo phong
-    const roomSheet = workbook.addWorksheet('Doanh thu theo phong');
+    // Sheet 1: Doanh thu theo can ho
+    const aptSheet = workbook.addWorksheet('Doanh thu theo can ho');
     this.applySheetHeaderBanner(
-      roomSheet,
+      aptSheet,
       'M',
-      `BÁO CÁO TỔNG HỢP DOANH THU THEO PHÒNG - THÁNG ${monthLabel}`,
+      `BÁO CÁO TỔNG HỢP DOANH THU THEO CĂN HỘ - THÁNG ${monthLabel}`,
       `Tổng dự kiến: ${summary.expectedRevenue.toLocaleString('vi-VN')} đ | Thực thu: ${summary.actualRevenue.toLocaleString('vi-VN')} đ | Còn nợ: ${summary.debtAmount.toLocaleString('vi-VN')} đ | Ngày xuất: ${exportedAt}`,
       [
         'STT',
-        'Mã phòng',
-        'Địa chỉ cơ sở',
+        'Mã căn hộ',
         'Tầng',
-        'Người thuê chính',
-        'Tiền phòng (đ)',
+        'Diện tích (m²)',
+        'Chủ hộ',
+        'Phí quản lý (đ)',
         'Tiền điện (đ)',
         'Tiền nước (đ)',
-        'Phí cố định (đ)',
+        'Phí dịch vụ & khác (đ)',
         'Tổng hóa đơn (đ)',
         'Đã thu (đ)',
         'Còn nợ (đ)',
@@ -481,25 +508,25 @@ export class ReportsService {
       ],
     );
 
-    let sumRoomPrice = 0;
+    let sumManagement = 0;
     let sumElectric = 0;
     let sumWater = 0;
     let sumFixed = 0;
 
-    byRoom.forEach((item, index) => {
-      sumRoomPrice += item.roomPrice;
+    byApartment.forEach((item, index) => {
+      sumManagement += item.managementFee;
       sumElectric += item.electricTotal;
       sumWater += item.waterTotal;
       sumFixed += item.fixedFeeTotal;
 
-      const row = roomSheet.getRow(5 + index);
+      const row = aptSheet.getRow(5 + index);
       row.values = [
         index + 1,
-        item.roomCode,
-        item.address,
+        item.apartmentCode,
         item.floor,
-        item.primaryTenantName ?? '-',
-        item.roomPrice,
+        item.areaSnapshot,
+        item.headName ?? '-',
+        item.managementFee,
         item.electricTotal,
         item.waterTotal,
         item.fixedFeeTotal,
@@ -508,17 +535,17 @@ export class ReportsService {
         item.debtAmount,
         this.formatStatusLabel(item.status),
       ];
-      this.styleRowCells(row, [6, 7, 8, 9, 10, 11, 12], [1, 2, 4, 13]);
+      this.styleRowCells(row, [6, 7, 8, 9, 10, 11, 12], [1, 2, 3, 4, 13]);
     });
 
-    const roomTotalRow = roomSheet.getRow(5 + byRoom.length);
-    roomTotalRow.values = [
+    const aptTotalRow = aptSheet.getRow(5 + byApartment.length);
+    aptTotalRow.values = [
       '',
       'TỔNG CỘNG',
-      `${byRoom.length} phòng`,
+      `${byApartment.length} căn hộ`,
       '',
       '',
-      sumRoomPrice,
+      sumManagement,
       sumElectric,
       sumWater,
       sumFixed,
@@ -527,38 +554,39 @@ export class ReportsService {
       summary.debtAmount,
       '',
     ];
-    this.styleRowCells(roomTotalRow, [6, 7, 8, 9, 10, 11, 12], [1, 2, 4, 13], true);
+    this.styleRowCells(aptTotalRow, [6, 7, 8, 9, 10, 11, 12], [1, 2, 3, 4, 13], true);
 
-    roomSheet.columns = [
+    aptSheet.columns = [
       { width: 7 },
-      { width: 13 },
-      { width: 28 },
-      { width: 8 },
+      { width: 14 },
+      { width: 10 },
+      { width: 15 },
       { width: 24 },
       { width: 16 },
       { width: 16 },
       { width: 16 },
-      { width: 16 },
+      { width: 20 },
       { width: 18 },
       { width: 18 },
       { width: 18 },
       { width: 18 },
     ];
 
-    // Sheet 2: Doanh thu theo khach thue
-    const tenantSheet = workbook.addWorksheet('Doanh thu theo khach thue');
+    // Sheet 2: Doanh thu theo ho gia dinh
+    const hhSheet = workbook.addWorksheet('Doanh thu theo ho gia dinh');
     this.applySheetHeaderBanner(
-      tenantSheet,
-      'J',
-      `BÁO CÁO TỔNG HỢP DOANH THU THEO KHÁCH THUÊ CHÍNH - THÁNG ${monthLabel}`,
-      `Số khách thuê chính: ${byTenant.length} | Tổng phải thu: ${summary.expectedRevenue.toLocaleString('vi-VN')} đ | Thực thu: ${summary.actualRevenue.toLocaleString('vi-VN')} đ | Ngày xuất: ${exportedAt}`,
+      hhSheet,
+      'K',
+      `BÁO CÁO TỔNG HỢP DOANH THU THEO HỘ GIA ĐÌNH - THÁNG ${monthLabel}`,
+      `Số hộ gia đình: ${byHousehold.length} | Tổng phải thu: ${summary.expectedRevenue.toLocaleString('vi-VN')} đ | Thực thu: ${summary.actualRevenue.toLocaleString('vi-VN')} đ | Ngày xuất: ${exportedAt}`,
       [
         'STT',
-        'Họ và tên',
+        'Mã hộ',
+        'Chủ hộ',
         'CCCD',
         'Số điện thoại',
-        'Mã phòng',
-        'Số người ở',
+        'Căn hộ',
+        'Số nhân khẩu',
         'Tổng hóa đơn (đ)',
         'Đã thu (đ)',
         'Còn nợ (đ)',
@@ -566,55 +594,58 @@ export class ReportsService {
       ],
     );
 
-    let sumOccupants = 0;
-    let sumTenantTotal = 0;
-    let sumTenantPaid = 0;
-    let sumTenantDebt = 0;
+    let sumResidents = 0;
+    let sumHhTotal = 0;
+    let sumHhPaid = 0;
+    let sumHhDebt = 0;
 
-    byTenant.forEach((item, index) => {
-      sumOccupants += item.occupantsCount;
-      sumTenantTotal += item.totalAmount;
-      sumTenantPaid += item.paidAmount;
-      sumTenantDebt += item.debtAmount;
+    byHousehold.forEach((item, index) => {
+      sumResidents += item.residentsCount;
+      sumHhTotal += item.totalAmount;
+      sumHhPaid += item.paidAmount;
+      sumHhDebt += item.debtAmount;
 
-      const row = tenantSheet.getRow(5 + index);
+      const row = hhSheet.getRow(5 + index);
       row.values = [
         index + 1,
-        item.fullName,
-        item.cccd,
+        item.householdCode,
+        item.headName,
+        item.cccd ?? '-',
         item.phone,
-        item.roomCode,
-        item.occupantsCount,
+        item.apartmentCode,
+        item.residentsCount,
         item.totalAmount,
         item.paidAmount,
         item.debtAmount,
         this.formatStatusLabel(item.status),
       ];
-      this.styleRowCells(row, [7, 8, 9], [1, 3, 4, 5, 6, 10]);
+      this.styleRowCells(row, [8, 9, 10], [1, 2, 4, 5, 6, 7, 11]);
     });
 
-    const tenantTotalRow = tenantSheet.getRow(5 + byTenant.length);
-    tenantTotalRow.values = [
+    const hhTotalRow = hhSheet.getRow(5 + byHousehold.length);
+    hhTotalRow.values = [
       '',
       'TỔNG CỘNG',
+      `${byHousehold.length} hộ`,
       '',
       '',
-      `${byTenant.length} hợp đồng`,
-      sumOccupants,
-      sumTenantTotal,
-      sumTenantPaid,
-      sumTenantDebt,
+      '',
+      sumResidents,
+      sumHhTotal,
+      sumHhPaid,
+      sumHhDebt,
       '',
     ];
-    this.styleRowCells(tenantTotalRow, [7, 8, 9], [1, 3, 4, 5, 6, 10], true);
+    this.styleRowCells(hhTotalRow, [8, 9, 10], [1, 2, 4, 5, 6, 7, 11], true);
 
-    tenantSheet.columns = [
+    hhSheet.columns = [
       { width: 7 },
-      { width: 26 },
+      { width: 14 },
+      { width: 24 },
       { width: 18 },
       { width: 16 },
-      { width: 14 },
       { width: 13 },
+      { width: 14 },
       { width: 18 },
       { width: 18 },
       { width: 18 },

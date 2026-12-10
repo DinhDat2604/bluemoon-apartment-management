@@ -17,7 +17,7 @@ export interface PaginatedData<T> {
   meta: PaginationMeta;
 }
 
-export type Role = 'ADMIN_BQT' | 'STAFF_BQT' | 'TENANT';
+export type Role = 'ADMIN_BQT' | 'STAFF_BQT' | 'RESIDENT';
 
 export interface UserProfile {
   id: number;
@@ -26,7 +26,7 @@ export interface UserProfile {
   phone: string | null;
   role: Role;
   isActive?: boolean;
-  tenantId?: number | null;
+  residentId?: number | null;
   createdAt?: string;
 }
 
@@ -62,187 +62,285 @@ export interface PostChangePasswordPayload {
   newPassword: string;
 }
 
-// FT-01 & FT-12: Rooms
-export type RoomStatus = 'CON_TRONG' | 'DA_CHO_THUE';
+// ==========================================
+// APARTMENTS (BlueMoon Tower 30 tầng)
+// ==========================================
+export type ApartmentStatus = 'TRONG' | 'CHINH_CHU' | 'CHO_THUE';
+export type HouseholdType = 'CHINH_CHU' | 'THUE_NHA';
+export type ResidenceType = 'THUONG_TRU' | 'TAM_TRU';
 
-export interface RoomPrimaryTenant {
+export interface ApartmentResidentSummary {
   id: number;
   fullName: string;
-  phone: string;
   cccd: string;
-}
-
-export interface RoomActiveTenantItem {
-  id: number;
-  fullName: string;
-  phone: string;
-  backupPhone: string | null;
-  cccd: string;
-  permanentAddress: string;
-  isPrimary: boolean;
+  phone: string | null;
+  relationship: string;
+  residenceType: ResidenceType;
+  isHead: boolean;
   startDate: string;
 }
 
-export interface Room {
+export interface ApartmentHouseholdSummary {
   id: number;
-  roomCode: string;
-  address: string;
+  householdCode: string;
+  headName: string;
+  phone: string;
+  type: HouseholdType;
+  moveInDate: string;
+  isActive: boolean;
+  residents: ApartmentResidentSummary[];
+}
+
+export interface Apartment {
+  id: number;
+  apartmentCode: string;
   floor: number;
-  basePrice: number | string;
-  status: RoomStatus;
+  area: number | string;
+  status: ApartmentStatus;
+  note: string | null;
   createdAt: string;
   updatedAt: string;
-  primaryTenant?: RoomPrimaryTenant | null;
-  activeTenantsCount?: number;
-  activeTenants?: RoomActiveTenantItem[];
+  household: ApartmentHouseholdSummary | null;
+  activeResidentsCount: number;
+  latestInvoiceStatus: InvoiceStatus | null;
 }
 
-export interface CreateRoomPayload {
-  roomCode: string;
-  address: string;
+export interface ApartmentRecentInvoiceItem {
+  id: number;
+  invoiceCode: string;
+  month: number;
+  year: number;
+  totalAmount: number | string;
+  dueDate: string;
+  status: InvoiceStatus;
+  paidAt: string | null;
+}
+
+export interface ApartmentDetail extends Apartment {
+  recentInvoices: ApartmentRecentInvoiceItem[];
+}
+
+export interface CreateApartmentPayload {
+  apartmentCode: string;
   floor: number;
-  basePrice: number;
-  status?: RoomStatus;
+  area: number;
+  status?: ApartmentStatus;
+  note?: string;
 }
 
-export type UpdateRoomPayload = Partial<CreateRoomPayload>;
+export type UpdateApartmentPayload = Partial<CreateApartmentPayload>;
 
-export interface QueryRoomParams {
+export interface QueryApartmentParams {
   page?: number;
   limit?: number;
   keyword?: string;
-  status?: RoomStatus;
+  floor?: number;
+  status?: ApartmentStatus;
 }
 
-export interface RoomListResponse extends PaginatedData<Room> {
-  total: number;
-  page: number;
-  limit: number;
-  totalRooms: number;
-  availableCount: number;
+export interface ApartmentListResponse extends PaginatedData<Apartment> {
+  totalApartments: number;
+  emptyCount: number;
+  ownerOccupiedCount: number;
   rentedCount: number;
 }
 
-export interface QueryVisualMapParams {
-  address?: string;
-  status?: RoomStatus;
-}
-
-export interface VisualMapRoomItem {
-  id: number;
-  roomCode: string;
-  address: string;
-  floor: number;
-  basePrice: number;
-  status: RoomStatus;
-  latestBillStatus: string | null;
-  activeTenantsCount: number;
-  primaryTenant: RoomPrimaryTenant | null;
-  tenants: RoomActiveTenantItem[];
+export interface QueryApartmentVisualMapParams {
+  floorFrom?: number;
+  floorTo?: number;
+  status?: ApartmentStatus;
+  keyword?: string;
 }
 
 export interface VisualMapFloorGroup {
   floor: number;
-  rooms: VisualMapRoomItem[];
+  totalApartments: number;
+  emptyCount: number;
+  ownerOccupiedCount: number;
+  rentedCount: number;
+  apartments: Apartment[];
 }
 
-export interface VisualMapAddressBlock {
-  address: string;
-  totalRooms: number;
-  availableCount: number;
+export interface VisualMapResponse {
+  buildingName: string;
+  totalFloors: number;
+  floorFrom: number;
+  floorTo: number;
+  totalApartments: number;
+  emptyCount: number;
+  ownerOccupiedCount: number;
   rentedCount: number;
   floors: VisualMapFloorGroup[];
 }
 
-// FT-02: FeeConfigs
-export interface FeeConfig {
+// ==========================================
+// HOUSEHOLDS (Quản lý Hộ gia đình)
+// ==========================================
+export interface HouseholdApartmentInfo {
   id: number;
-  code: string;
-  name: string;
-  unit: string;
-  unitPrice: number | string;
-  isFixedMonthly: boolean;
-  updatedAt: string;
-}
-
-export interface CreateFeeConfigPayload {
-  code: string;
-  name: string;
-  unit: string;
-  unitPrice: number;
-  isFixedMonthly?: boolean;
-}
-
-export type UpdateFeeConfigPayload = Partial<CreateFeeConfigPayload>;
-
-// FT-03 & FT-13: Tenants
-export interface TenantRoomInfo {
-  id: number;
-  roomCode: string;
-  address: string;
+  apartmentCode: string;
   floor: number;
-  status: RoomStatus;
+  area: number | string;
+  status: ApartmentStatus;
 }
 
-export interface Tenant {
+export interface HouseholdResidentItem {
   id: number;
-  roomId: number;
+  householdId?: number;
   fullName: string;
+  dob?: string | null;
+  gender?: string | null;
   cccd: string;
-  phone: string;
-  backupPhone: string | null;
-  permanentAddress: string;
+  phone: string | null;
+  backupPhone?: string | null;
+  permanentAddress?: string;
+  relationship: string;
+  residenceType: ResidenceType;
+  isHead: boolean;
+  isActive: boolean;
   startDate: string;
-  isPrimary: boolean;
+}
+
+export interface Household {
+  id: number;
+  householdCode: string;
+  apartmentId: number;
+  headName: string;
+  phone: string;
+  type: HouseholdType;
+  moveInDate: string;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
-  room?: TenantRoomInfo;
+  apartment: HouseholdApartmentInfo;
+  residents: HouseholdResidentItem[];
+  activeResidentsCount: number;
 }
 
-export interface CreateTenantPayload {
-  roomId: number;
-  fullName: string;
-  cccd: string;
+export interface HouseholdDetail extends Household {
+  recentInvoices: ApartmentRecentInvoiceItem[];
+}
+
+export interface CreateHouseholdPayload {
+  householdCode?: string;
+  apartmentId: number;
+  headName: string;
   phone: string;
-  backupPhone?: string | null;
-  permanentAddress: string;
-  startDate: string;
-  isPrimary?: boolean;
+  type?: HouseholdType;
+  moveInDate: string;
+  headCccd?: string;
+  headPermanentAddress?: string;
+  headDob?: string;
+  headGender?: string;
+  headResidenceType?: ResidenceType;
+  headBackupPhone?: string | null;
+}
+
+export interface UpdateHouseholdPayload extends Partial<CreateHouseholdPayload> {
   isActive?: boolean;
 }
 
-export type UpdateTenantPayload = Partial<CreateTenantPayload>;
-
-export interface QueryTenantParams {
+export interface QueryHouseholdParams {
   page?: number;
   limit?: number;
   keyword?: string;
-  roomId?: number;
+  type?: HouseholdType;
+  floor?: number;
   isActive?: boolean;
-  isPrimary?: boolean;
+}
+
+export interface HouseholdListResponse extends PaginatedData<Household> {
+  totalHouseholds: number;
+  ownerCount: number;
+  renterCount: number;
+}
+
+// ==========================================
+// RESIDENTS (Hồ sơ Cư dân & Khai báo Tạm trú)
+// ==========================================
+export interface ResidentHouseholdInfo {
+  id: number;
+  householdCode: string;
+  headName: string;
+  phone: string;
+  type: HouseholdType;
+  apartment: HouseholdApartmentInfo;
+}
+
+export interface Resident {
+  id: number;
+  householdId: number;
+  fullName: string;
+  dob: string | null;
+  gender: string | null;
+  cccd: string;
+  phone: string | null;
+  backupPhone: string | null;
+  permanentAddress: string;
+  relationship: string;
+  residenceType: ResidenceType;
+  startDate: string;
+  isHead: boolean;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+  household: ResidentHouseholdInfo;
+}
+
+export interface CreateResidentPayload {
+  householdId: number;
+  fullName: string;
+  dob?: string | null;
+  gender?: string | null;
+  cccd: string;
+  phone?: string | null;
+  backupPhone?: string | null;
+  permanentAddress: string;
+  relationship?: string;
+  residenceType?: ResidenceType;
+  startDate: string;
+  isHead?: boolean;
+  isActive?: boolean;
+}
+
+export type UpdateResidentPayload = Partial<CreateResidentPayload>;
+
+export interface QueryResidentParams {
+  page?: number;
+  limit?: number;
+  keyword?: string;
+  householdId?: number;
+  floor?: number;
+  residenceType?: ResidenceType;
+  isHead?: boolean;
+  isActive?: boolean;
 }
 
 export interface TempResidenceWarning {
-  tenantId: number;
+  residentId: number;
   fullName: string;
-  roomCode: string;
-  address: string;
+  apartmentCode: string;
+  householdCode: string;
   missingFields: string[];
 }
 
 export interface TempResidenceItem {
   id: number;
   fullName: string;
+  dob: string | null;
+  gender: string | null;
   cccd: string;
-  phone: string;
+  phone: string | null;
   backupPhone: string | null;
   permanentAddress: string;
-  isPrimary: boolean;
+  relationship: string;
+  residenceType: ResidenceType;
+  isHead: boolean;
   startDate: string;
-  roomId: number;
-  roomCode: string;
-  address: string;
+  householdId: number;
+  householdCode: string;
+  apartmentId: number;
+  apartmentCode: string;
   floor: number;
   isValid: boolean;
   missingFields: string[];
@@ -256,13 +354,53 @@ export interface TempResidencePreviewResponse {
   items: TempResidenceItem[];
 }
 
-// Statistics & Audit Logs
+// ==========================================
+// FEE CONFIGS
+// ==========================================
+export type FeeCalcType = 'PER_M2' | 'METER' | 'FIXED';
+
+export interface FeeConfig {
+  id: number;
+  code: string;
+  name: string;
+  unit: string;
+  unitPrice: number | string;
+  calcType: FeeCalcType;
+  isFixedMonthly: boolean;
+  updatedAt: string;
+}
+
+export interface CreateFeeConfigPayload {
+  code: string;
+  name: string;
+  unit: string;
+  unitPrice: number;
+  calcType?: FeeCalcType;
+  isFixedMonthly?: boolean;
+}
+
+export type UpdateFeeConfigPayload = Partial<CreateFeeConfigPayload>;
+
+// ==========================================
+// STATISTICS & AUDIT LOGS
+// ==========================================
 export interface OverviewStatistics {
-  totalRooms: number;
-  availableRooms: number;
-  rentedRooms: number;
-  totalActiveTenants: number;
-  availableRoomList: Room[];
+  totalApartments: number;
+  emptyApartments: number;
+  ownerOccupiedApartments: number;
+  rentedApartments: number;
+  totalHouseholds: number;
+  totalResidents: number;
+  totalActiveHouseholds?: number;
+  totalActiveResidents?: number;
+  emptyApartmentList: Array<{
+    id: number;
+    apartmentCode: string;
+    floor: number;
+    area: number | string;
+    status: ApartmentStatus;
+    note: string | null;
+  }>;
 }
 
 export interface AuditLogItem {
@@ -289,7 +427,9 @@ export interface QueryAuditLogsParams {
   userId?: number;
 }
 
-// FT-04 & FT-05: Invoices & Receipts
+// ==========================================
+// INVOICES & RECEIPTS
+// ==========================================
 export type InvoiceStatus = 'CHUA_THANH_TOAN' | 'DA_THANH_TOAN';
 export type PaymentMethod = 'TIEN_MAT' | 'CHUYEN_KHOAN';
 
@@ -298,24 +438,34 @@ export interface InvoiceFixedFeeItem {
   name: string;
   unit: string;
   unitPrice: number;
+  calcType?: string;
+  amount?: number;
 }
 
-export interface InvoiceRoomInfo {
+export interface InvoiceHouseholdInfo {
   id: number;
-  roomCode: string;
-  address: string;
-  floor: number;
-  basePrice: number;
-  status: RoomStatus;
+  householdCode: string;
+  headName: string;
+  phone: string;
+  type: HouseholdType;
+}
+
+export interface InvoiceHeadResident {
+  id: number;
+  fullName: string;
+  phone: string | null;
+  cccd: string;
 }
 
 export interface Invoice {
   id: number;
   invoiceCode: string;
-  roomId: number;
+  apartmentId: number;
+  householdId: number | null;
   month: number;
   year: number;
-  roomPrice: number | string;
+  managementFee: number | string;
+  areaSnapshot: number | string;
   electricOld: number;
   electricNew: number;
   electricUsage: number;
@@ -334,8 +484,9 @@ export interface Invoice {
   paymentMethod: PaymentMethod | null;
   paidAt: string | null;
   createdAt: string;
-  room: InvoiceRoomInfo;
-  primaryTenant: RoomPrimaryTenant | null;
+  apartment: HouseholdApartmentInfo;
+  household: InvoiceHouseholdInfo | null;
+  headResident: InvoiceHeadResident | null;
   fixedFeeItems: InvoiceFixedFeeItem[];
 }
 
@@ -359,17 +510,23 @@ export interface QueryInvoicesParams {
   month?: number;
   year?: number;
   status?: InvoiceStatus;
-  roomId?: number;
+  apartmentId?: number;
+  householdId?: number;
 }
 
 export interface PrepareInvoiceParams {
-  roomId: number;
+  apartmentId: number;
   month: number;
   year: number;
 }
 
 export interface PrepareInvoiceResponse {
-  room: InvoiceRoomInfo;
+  apartment: HouseholdApartmentInfo;
+  household: InvoiceHouseholdInfo | null;
+  areaSnapshot: number;
+  managementUnitPrice: number;
+  managementFee: number;
+  perM2Fees?: InvoiceFixedFeeItem[];
   month: number;
   year: number;
   alreadyExists: boolean;
@@ -385,7 +542,7 @@ export interface PrepareInvoiceResponse {
 }
 
 export interface CreateInvoicePayload {
-  roomId: number;
+  apartmentId: number;
   month: number;
   year: number;
   electricOld: number;
@@ -407,17 +564,24 @@ export interface PayInvoicePayload {
   paymentMethod: PaymentMethod;
 }
 
-// FT-11: Users Management
-export interface UserAccountTenantInfo {
+// ==========================================
+// USERS MANAGEMENT
+// ==========================================
+export interface UserAccountResidentInfo {
   id: number;
   fullName: string;
   cccd: string;
-  phone: string;
-  room?: {
+  phone: string | null;
+  householdId: number;
+  household?: {
     id: number;
-    roomCode: string;
-    address: string;
-    floor: number;
+    householdCode: string;
+    apartment?: {
+      id: number;
+      apartmentCode: string;
+      floor: number;
+      area: number | string;
+    };
   };
 }
 
@@ -428,9 +592,9 @@ export interface UserAccountItem {
   phone: string | null;
   role: Role;
   isActive: boolean;
-  tenantId: number | null;
+  residentId: number | null;
   createdAt: string;
-  tenant?: UserAccountTenantInfo | null;
+  resident?: UserAccountResidentInfo | null;
 }
 
 export interface QueryUsersParams {
@@ -442,7 +606,7 @@ export interface QueryUsersParams {
 }
 
 export interface AssignUserPayload {
-  tenantId: number;
+  residentId: number;
   userId?: number;
   username?: string;
   password?: string;
@@ -450,48 +614,61 @@ export interface AssignUserPayload {
   phone?: string;
 }
 
-// FT-06 & FT-07: Tenant Portal
-export interface TenantPortalRoommate {
+// ==========================================
+// RESIDENT PORTAL
+// ==========================================
+export interface PortalHouseholdMember {
   id: number;
   fullName: string;
-  phone: string;
-  isPrimary: boolean;
+  phone: string | null;
+  relationship: string;
+  residenceType: ResidenceType;
+  isHead: boolean;
   startDate: string;
 }
 
-export interface TenantPortalRoomResponse {
+export interface ResidentPortalApartmentResponse {
   linked: boolean;
   message: string | null;
-  tenant: {
+  resident: {
     id: number;
-    roomId: number;
+    householdId: number;
     fullName: string;
+    dob: string | null;
+    gender: string | null;
     cccd: string;
-    phone: string;
+    phone: string | null;
     backupPhone: string | null;
     permanentAddress: string;
+    relationship: string;
+    residenceType: ResidenceType;
     startDate: string;
-    isPrimary: boolean;
+    isHead: boolean;
     isActive: boolean;
   } | null;
-  room: {
+  household: {
     id: number;
-    roomCode: string;
-    address: string;
-    floor: number;
-    basePrice: number;
-    status: RoomStatus;
+    householdCode: string;
+    apartmentId: number;
+    headName: string;
+    phone: string;
+    type: HouseholdType;
+    moveInDate: string;
+    isActive: boolean;
   } | null;
-  roommates: TenantPortalRoommate[];
+  apartment: HouseholdApartmentInfo | null;
+  members: PortalHouseholdMember[];
 }
 
-export interface TenantPortalInvoiceItem {
+export interface ResidentPortalInvoiceItem {
   id: number;
   invoiceCode: string;
-  roomId: number;
+  apartmentId: number;
+  householdId: number | null;
   month: number;
   year: number;
-  roomPrice: number | string;
+  managementFee: number | string;
+  areaSnapshot: number | string;
   electricOld: number;
   electricNew: number;
   electricUsage: number;
@@ -511,26 +688,29 @@ export interface TenantPortalInvoiceItem {
   paymentMethod: PaymentMethod | null;
   paidAt: string | null;
   createdAt: string;
-  room: {
+  apartment: {
     id: number;
-    roomCode: string;
-    address: string;
+    apartmentCode: string;
     floor: number;
+    area: number | string;
   };
+  household?: InvoiceHouseholdInfo | null;
 }
 
-export interface TenantPortalInvoicesResponse {
+export interface ResidentPortalInvoicesResponse {
   linked: boolean;
   message: string | null;
-  items: TenantPortalInvoiceItem[];
+  items: ResidentPortalInvoiceItem[];
 }
 
-export interface QueryTenantPortalInvoicesParams {
+export interface QueryResidentPortalInvoicesParams {
   year?: number;
   status?: InvoiceStatus;
 }
 
-// FT-08: Reports & Overdue Debt
+// ==========================================
+// REPORTS & OVERDUE DEBT
+// ==========================================
 export interface ReportPeriodParams {
   month?: number;
   year?: number;
@@ -555,23 +735,25 @@ export interface MonthlyChartPoint {
   debtAmount: number;
 }
 
-export interface OverdueTenantContact {
+export interface OverdueResidentContact {
   id: number;
   fullName: string;
   cccd: string;
-  phone: string;
+  phone: string | null;
   backupPhone: string | null;
-  isPrimary: boolean;
+  isHead: boolean;
   startDate: string;
 }
 
 export interface OverdueInvoiceItem {
   id: number;
   invoiceCode: string;
-  roomId: number;
+  apartmentId: number;
+  householdId: number | null;
   month: number;
   year: number;
-  roomPrice: number | string;
+  managementFee: number | string;
+  areaSnapshot: number | string;
   electricOld: number;
   electricNew: number;
   electricUsage: number;
@@ -589,16 +771,12 @@ export interface OverdueInvoiceItem {
   createdAt: string;
   overdueDays: number;
   isOverdue: boolean;
-  room: {
-    id: number;
-    roomCode: string;
-    address: string;
-    floor: number;
-    basePrice: number | string;
-    status: RoomStatus;
-  };
-  tenants: OverdueTenantContact[];
-  primaryTenant: OverdueTenantContact | null;
+  headName?: string | null;
+  phone?: string | null;
+  apartment: HouseholdApartmentInfo;
+  household: InvoiceHouseholdInfo | null;
+  residents: OverdueResidentContact[];
+  headResident: OverdueResidentContact | null;
 }
 
 export interface OverdueListResponse {
@@ -608,15 +786,16 @@ export interface OverdueListResponse {
   items: OverdueInvoiceItem[];
 }
 
-export interface ReportRoomBreakdownItem {
+export interface ReportApartmentBreakdownItem {
   invoiceId: number;
   invoiceCode: string;
-  roomId: number;
-  roomCode: string;
-  address: string;
+  apartmentId: number;
+  apartmentCode: string;
   floor: number;
-  primaryTenantName: string | null;
-  roomPrice: number | string;
+  areaSnapshot: number | string;
+  householdCode: string | null;
+  headName: string | null;
+  managementFee: number | string;
   electricTotal: number | string;
   waterTotal: number | string;
   fixedFeeTotal: number | string;
@@ -626,16 +805,17 @@ export interface ReportRoomBreakdownItem {
   status: InvoiceStatus;
 }
 
-export interface ReportTenantBreakdownItem {
+export interface ReportHouseholdBreakdownItem {
   invoiceId: number;
   invoiceCode: string;
-  roomId: number;
-  tenantId: number;
-  fullName: string;
-  cccd: string;
+  apartmentId: number;
+  apartmentCode: string;
+  householdId: number;
+  householdCode: string;
+  headName: string;
+  cccd: string | null;
   phone: string;
-  roomCode: string;
-  occupantsCount: number;
+  residentsCount: number;
   totalAmount: number | string;
   paidAmount: number | string;
   debtAmount: number | string;
@@ -646,12 +826,12 @@ export interface ReportBreakdownResponse {
   month: number;
   year: number;
   summary: {
-    roomCount: number;
-    tenantCount: number;
+    apartmentCount: number;
+    householdCount: number;
     expectedRevenue: number;
     actualRevenue: number;
     debtAmount: number;
   };
-  byRoom: ReportRoomBreakdownItem[];
-  byTenant: ReportTenantBreakdownItem[];
+  byApartment: ReportApartmentBreakdownItem[];
+  byHousehold: ReportHouseholdBreakdownItem[];
 }

@@ -3,11 +3,11 @@ import { Type } from 'class-transformer';
 import { IsDateString, IsInt, Max, Min } from 'class-validator';
 
 export class CreateInvoiceDto {
-  @ApiProperty({ example: 1, minimum: 1, description: 'ID phòng' })
+  @ApiProperty({ example: 1, minimum: 1, description: 'ID căn hộ' })
   @Type(() => Number)
-  @IsInt({ message: 'roomId phải là số nguyên' })
-  @Min(1, { message: 'roomId phải lớn hơn hoặc bằng 1' })
-  roomId: number;
+  @IsInt({ message: 'apartmentId phải là số nguyên' })
+  @Min(1, { message: 'apartmentId phải lớn hơn hoặc bằng 1' })
+  apartmentId: number;
 
   @ApiProperty({ example: 12, minimum: 1, maximum: 12, description: 'Tháng (1-12)' })
   @Type(() => Number)

@@ -41,7 +41,7 @@ export function RegisterPage() {
   if (isAuthenticated && user) {
     return (
       <Navigate
-        to={user.role === 'TENANT' ? '/tenant-portal' : '/dashboard'}
+        to={user.role === 'RESIDENT' ? '/resident-portal' : '/dashboard'}
         replace
       />
     );
@@ -58,7 +58,7 @@ export function RegisterPage() {
       };
       await register(payload);
       message.success(
-        'Đăng ký tài khoản khách thuê thành công! Vui lòng đăng nhập.',
+        'Đăng ký tài khoản cư dân thành công! Vui lòng đăng nhập.',
       );
       navigate('/login');
     } catch {
@@ -228,10 +228,10 @@ export function RegisterPage() {
                 fontSize: 24,
               }}
             >
-              Đăng ký tài khoản Khách thuê
+              Đăng ký tài khoản Cư dân
             </Title>
             <Text type="secondary" style={{ fontSize: 14 }}>
-              Điền thông tin cá nhân để khởi tạo tài khoản tra cứu phòng trọ
+              Điền thông tin cá nhân để khởi tạo tài khoản tra cứu căn hộ BlueMoon
             </Text>
           </div>
 
@@ -244,7 +244,7 @@ export function RegisterPage() {
               <Text style={{ fontSize: 12 }}>
                 Tối thiểu <strong>8 ký tự</strong>, phải có ít nhất{' '}
                 <strong>1 chữ hoa</strong>, <strong>1 chữ thường</strong> và{' '}
-                <strong>1 chữ số</strong> (VD: <Text code>Tenant@123</Text>).
+                <strong>1 chữ số</strong> (VD: <Text code>Resident@123</Text>).
               </Text>
             }
           />

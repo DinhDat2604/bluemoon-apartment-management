@@ -12,27 +12,36 @@ import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { AssignUserDto } from './dto/assign-user.dto';
 import { QueryUsersDto } from './dto/query-users.dto';
 
-const USER_WITH_TENANT_SELECT = {
+const USER_WITH_RESIDENT_SELECT = {
   id: true,
   username: true,
   fullName: true,
   phone: true,
   role: true,
   isActive: true,
-  tenantId: true,
+  residentId: true,
   createdAt: true,
-  tenant: {
+  resident: {
     select: {
       id: true,
       fullName: true,
       cccd: true,
       phone: true,
-      room: {
+      householdId: true,
+      household: {
         select: {
           id: true,
-          roomCode: true,
-          address: true,
-          floor: true,
+          householdCode: true,
+          headName: true,
+          type: true,
+          apartment: {
+            select: {
+              id: true,
+              apartmentCode: true,
+              floor: true,
+              area: true,
+            },
+          },
         },
       },
     },
@@ -45,6 +54,45 @@ export class UsersService {
     private readonly prisma: PrismaService,
     private readonly auditLogsService: AuditLogsService,
   ) {}
+
+  private formatUserItem<
+    T extends {
+      resident: {
+        id: number;
+        fullName: string;
+        cccd: string;
+        phone: string | null;
+        householdId: number;
+        household: {
+          id: number;
+          householdCode: string;
+          headName: string;
+          type: string;
+          apartment: {
+            id: number;
+            apartmentCode: string;
+            floor: number;
+            area: Prisma.Decimal;
+          };
+        };
+      } | null;
+    },
+  >(user: T) {
+    if (!user.resident) return user;
+    return {
+      ...user,
+      resident: {
+        ...user.resident,
+        household: {
+          ...user.resident.household,
+          apartment: {
+            ...user.resident.household.apartment,
+            area: Number(user.resident.household.apartment.area),
+          },
+        },
+      },
+    };
+  }
 
   async findAll(query: QueryUsersDto) {
     const where: Prisma.UserWhereInput = {};
@@ -63,59 +111,66 @@ export class UsersService {
         { username: { contains: keyword } },
         { fullName: { contains: keyword } },
         { phone: { contains: keyword } },
-        { tenant: { fullName: { contains: keyword } } },
-        { tenant: { room: { roomCode: { contains: keyword } } } },
+        { resident: { fullName: { contains: keyword } } },
+        {
+          resident: {
+            household: { apartment: { apartmentCode: { contains: keyword } } },
+          },
+        },
       ];
     }
 
-    const [items, total] = await this.prisma.$transaction([
+    const [rawItems, total] = await this.prisma.$transaction([
       this.prisma.user.findMany({
         where,
         skip: query.skip,
         take: query.limit,
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-        select: USER_WITH_TENANT_SELECT,
+        select: USER_WITH_RESIDENT_SELECT,
       }),
       this.prisma.user.count({ where }),
     ]);
 
+    const items = rawItems.map((u) => this.formatUserItem(u));
     return createPaginatedResponse(items, total, query);
   }
 
   async assign(dto: AssignUserDto, adminId: number) {
-    const tenant = await this.prisma.tenant.findUnique({
-      where: { id: dto.tenantId },
+    const resident = await this.prisma.resident.findUnique({
+      where: { id: dto.residentId },
       include: {
-        room: {
-          select: { roomCode: true },
+        household: {
+          select: {
+            householdCode: true,
+            apartment: { select: { apartmentCode: true } },
+          },
         },
       },
     });
 
-    if (!tenant) {
+    if (!resident) {
       throw new NotFoundException(
-        `Không tìm thấy hồ sơ khách thuê với ID ${dto.tenantId}`,
+        `Không tìm thấy hồ sơ cư dân với ID ${dto.residentId}`,
       );
     }
 
-    const existingTenantOwner = await this.prisma.user.findFirst({
-      where: { tenantId: dto.tenantId },
+    const existingOwner = await this.prisma.user.findFirst({
+      where: { residentId: dto.residentId },
       select: { id: true, username: true },
     });
 
-    if (
-      existingTenantOwner &&
-      (!dto.userId || existingTenantOwner.id !== dto.userId)
-    ) {
+    if (existingOwner && (!dto.userId || existingOwner.id !== dto.userId)) {
       throw new ConflictException(
-        `Hồ sơ khách thuê "${tenant.fullName}" đã được liên kết với tài khoản "${existingTenantOwner.username}"`,
+        `Hồ sơ cư dân "${resident.fullName}" đã được liên kết với tài khoản "${existingOwner.username}"`,
       );
     }
+
+    const apartmentCode = resident.household.apartment.apartmentCode;
 
     if (dto.userId !== undefined) {
       const targetUser = await this.prisma.user.findUnique({
         where: { id: dto.userId },
-        select: { id: true, username: true, role: true, tenantId: true },
+        select: { id: true, username: true, role: true, residentId: true },
       });
 
       if (!targetUser) {
@@ -124,37 +179,40 @@ export class UsersService {
         );
       }
 
-      if (targetUser.role !== Role.TENANT) {
+      if (targetUser.role !== Role.RESIDENT) {
         throw new BadRequestException(
-          'Chỉ có thể liên kết hồ sơ khách thuê với tài khoản có vai trò TENANT',
+          'Chỉ có thể liên kết hồ sơ cư dân với tài khoản có vai trò RESIDENT',
         );
       }
 
-      if (targetUser.tenantId !== null && targetUser.tenantId !== dto.tenantId) {
+      if (
+        targetUser.residentId !== null &&
+        targetUser.residentId !== dto.residentId
+      ) {
         throw new ConflictException(
-          `Tài khoản "${targetUser.username}" đã được liên kết với một hồ sơ khách thuê khác`,
+          `Tài khoản "${targetUser.username}" đã được liên kết với một hồ sơ cư dân khác`,
         );
       }
 
       return this.prisma.$transaction(async (tx) => {
         const updated = await tx.user.update({
           where: { id: dto.userId },
-          data: { tenantId: dto.tenantId },
-          select: USER_WITH_TENANT_SELECT,
+          data: { residentId: dto.residentId },
+          select: USER_WITH_RESIDENT_SELECT,
         });
 
         await this.auditLogsService.logAction(
           {
             userId: adminId,
-            action: 'ASSIGN_USER_TENANT',
+            action: 'ASSIGN_USER_RESIDENT',
             entityType: 'User',
             entityId: updated.id,
-            details: `Liên kết tài khoản "${updated.username}" với khách thuê "${tenant.fullName}" (Phòng ${tenant.room.roomCode})`,
+            details: `Liên kết tài khoản "${updated.username}" với cư dân "${resident.fullName}" (Căn hộ ${apartmentCode})`,
           },
           tx,
         );
 
-        return updated;
+        return this.formatUserItem(updated);
       });
     }
 
@@ -180,27 +238,27 @@ export class UsersService {
         data: {
           username: dto.username!,
           passwordHash,
-          fullName: dto.fullName ?? tenant.fullName,
-          phone: dto.phone ?? tenant.phone,
-          role: Role.TENANT,
+          fullName: dto.fullName ?? resident.fullName,
+          phone: dto.phone ?? resident.phone,
+          role: Role.RESIDENT,
           isActive: true,
-          tenantId: dto.tenantId,
+          residentId: dto.residentId,
         },
-        select: USER_WITH_TENANT_SELECT,
+        select: USER_WITH_RESIDENT_SELECT,
       });
 
       await this.auditLogsService.logAction(
         {
           userId: adminId,
-          action: 'CREATE_TENANT_ACCOUNT',
+          action: 'CREATE_RESIDENT_ACCOUNT',
           entityType: 'User',
           entityId: created.id,
-          details: `Cấp tài khoản "${created.username}" cho khách thuê "${tenant.fullName}" (Phòng ${tenant.room.roomCode})`,
+          details: `Cấp tài khoản "${created.username}" cho cư dân "${resident.fullName}" (Căn hộ ${apartmentCode})`,
         },
         tx,
       );
 
-      return created;
+      return this.formatUserItem(created);
     });
   }
 
@@ -226,7 +284,7 @@ export class UsersService {
       const updated = await tx.user.update({
         where: { id },
         data: { isActive: nextIsActive },
-        select: USER_WITH_TENANT_SELECT,
+        select: USER_WITH_RESIDENT_SELECT,
       });
 
       await this.auditLogsService.logAction(
@@ -240,7 +298,7 @@ export class UsersService {
         tx,
       );
 
-      return updated;
+      return this.formatUserItem(updated);
     });
   }
 }

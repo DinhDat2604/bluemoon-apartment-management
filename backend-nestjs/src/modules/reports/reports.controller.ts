@@ -44,7 +44,7 @@ export class ReportsController {
   @Get('overdue')
   @ApiOperation({
     summary:
-      'Lấy danh sách hóa đơn chưa thanh toán kèm số ngày quá hạn và thông tin khách thuê',
+      'Lấy danh sách hóa đơn chưa thanh toán kèm số ngày quá hạn và thông tin căn hộ / hộ gia đình',
   })
   getOverdue() {
     return this.reportsService.getOverdueList();
@@ -53,7 +53,7 @@ export class ReportsController {
   @Get('breakdown')
   @ApiOperation({
     summary:
-      'Tổng hợp doanh thu chi tiết theo Phòng và theo Người thuê chính trong kỳ',
+      'Tổng hợp doanh thu chi tiết theo Căn hộ và theo Hộ gia đình trong kỳ',
   })
   getBreakdown(@Query() query: QueryReportPeriodDto) {
     return this.reportsService.getBreakdown(query);

@@ -25,7 +25,7 @@ const SAFE_USER_SELECT = {
   phone: true,
   role: true,
   isActive: true,
-  tenantId: true,
+  residentId: true,
   createdAt: true,
 } as const;
 
@@ -54,8 +54,8 @@ export class AuthService {
         passwordHash,
         fullName: dto.fullName,
         phone: dto.phone ?? null,
-        role: Role.TENANT,
-        tenantId: null,
+        role: Role.RESIDENT,
+        residentId: null,
         isActive: true,
       },
       select: SAFE_USER_SELECT,
@@ -73,7 +73,7 @@ export class AuthService {
         phone: true,
         role: true,
         isActive: true,
-        tenantId: true,
+        residentId: true,
       },
     });
 
@@ -117,7 +117,7 @@ export class AuthService {
         phone: user.phone,
         role: user.role,
         isActive: user.isActive,
-        tenantId: user.tenantId,
+        residentId: user.residentId,
       },
     };
   }
@@ -127,17 +127,25 @@ export class AuthService {
       where: { id: userId },
       select: {
         ...SAFE_USER_SELECT,
-        tenant: {
+        resident: {
           select: {
             id: true,
             fullName: true,
-            roomId: true,
-            room: {
+            householdId: true,
+            household: {
               select: {
                 id: true,
-                roomCode: true,
-                address: true,
-                floor: true,
+                householdCode: true,
+                headName: true,
+                type: true,
+                apartment: {
+                  select: {
+                    id: true,
+                    apartmentCode: true,
+                    floor: true,
+                    area: true,
+                  },
+                },
               },
             },
           },
@@ -147,6 +155,22 @@ export class AuthService {
 
     if (!user) {
       throw new NotFoundException('Không tìm thấy thông tin người dùng');
+    }
+
+    if (user.resident?.household?.apartment) {
+      return {
+        ...user,
+        resident: {
+          ...user.resident,
+          household: {
+            ...user.resident.household,
+            apartment: {
+              ...user.resident.household.apartment,
+              area: Number(user.resident.household.apartment.area),
+            },
+          },
+        },
+      };
     }
 
     return user;

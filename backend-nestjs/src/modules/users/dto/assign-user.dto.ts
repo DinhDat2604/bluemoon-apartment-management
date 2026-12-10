@@ -18,17 +18,17 @@ export class AssignUserDto {
   @ApiProperty({
     example: 1,
     minimum: 1,
-    description: 'ID hồ sơ khách thuê (Tenant) cần gán tài khoản',
+    description: 'ID hồ sơ cư dân (Resident) cần gán tài khoản',
   })
   @Type(() => Number)
-  @IsInt({ message: 'tenantId phải là số nguyên' })
-  @Min(1, { message: 'tenantId phải lớn hơn hoặc bằng 1' })
-  tenantId: number;
+  @IsInt({ message: 'residentId phải là số nguyên' })
+  @Min(1, { message: 'residentId phải lớn hơn hoặc bằng 1' })
+  residentId: number;
 
   @ApiPropertyOptional({
     example: 5,
     description:
-      'ID tài khoản TENANT đã tự đăng ký (dùng khi liên kết tài khoản có sẵn)',
+      'ID tài khoản RESIDENT đã tự đăng ký (dùng khi liên kết tài khoản có sẵn)',
   })
   @IsOptional()
   @Type(() => Number)
@@ -37,8 +37,8 @@ export class AssignUserDto {
   userId?: number;
 
   @ApiPropertyOptional({
-    example: 'tenant_p102',
-    description: 'Tên đăng nhập mới (khi cấp tài khoản mới cho khách thuê)',
+    example: 'resident_p0101',
+    description: 'Tên đăng nhập mới (khi cấp tài khoản mới cho cư dân)',
   })
   @IsOptional()
   @Transform(({ value }) =>

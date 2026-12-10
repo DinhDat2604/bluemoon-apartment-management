@@ -5,9 +5,9 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  ApartmentStatus,
   InvoiceStatus,
   Prisma,
-  RoomStatus,
 } from '../../../generated/prisma/client';
 import { createPaginatedResponse } from '../../common/dto/pagination.dto';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -19,16 +19,24 @@ import { QueryInvoicesDto } from './dto/query-invoices.dto';
 import { UpdateInvoiceDto } from './dto/update-invoice.dto';
 
 const INVOICE_INCLUDE = {
-  room: {
+  apartment: {
     select: {
       id: true,
-      roomCode: true,
-      address: true,
+      apartmentCode: true,
       floor: true,
-      basePrice: true,
+      area: true,
       status: true,
-      tenants: {
-        where: { isActive: true, isPrimary: true },
+    },
+  },
+  household: {
+    select: {
+      id: true,
+      householdCode: true,
+      headName: true,
+      phone: true,
+      type: true,
+      residents: {
+        where: { isActive: true, isHead: true },
         take: 1,
         select: {
           id: true,
@@ -58,34 +66,126 @@ export class InvoicesService {
     }
   }
 
+  private computeCondominiumFees(
+    area: number,
+    feeConfigs: Array<{
+      code: string;
+      name: string;
+      unit: string;
+      unitPrice: Prisma.Decimal;
+      calcType: string;
+      isFixedMonthly: boolean;
+    }>,
+  ) {
+    const perM2Configs = feeConfigs.filter((c) => c.calcType === 'PER_M2');
+    const electricConfig = feeConfigs.find((c) => c.code === 'DIEN');
+    const waterConfig = feeConfigs.find((c) => c.code === 'NUOC');
+
+    const perM2Fees = perM2Configs.map((c) => {
+      const unitPrice = Number(c.unitPrice);
+      return {
+        code: c.code,
+        name: c.name,
+        unit: c.unit,
+        unitPrice,
+        calcType: c.calcType,
+        amount: Math.round(area * unitPrice),
+      };
+    });
+
+    const managementUnitPrice = perM2Configs.reduce(
+      (sum, c) => sum + Number(c.unitPrice),
+      0,
+    );
+    const managementFee = Math.round(area * managementUnitPrice);
+
+    const fixedFees = feeConfigs
+      .filter((c) => c.calcType === 'FIXED')
+      .map((c) => {
+        const unitPrice = Number(c.unitPrice);
+        return {
+          code: c.code,
+          name: c.name,
+          unit: c.unit,
+          unitPrice,
+          calcType: c.calcType,
+          amount: unitPrice,
+        };
+      });
+
+    const fixedFeeTotal = fixedFees.reduce((sum, f) => sum + f.amount, 0);
+
+    return {
+      managementUnitPrice,
+      managementFee,
+      perM2Fees,
+      electricUnitPrice: Number(electricConfig?.unitPrice ?? 0),
+      waterUnitPrice: Number(waterConfig?.unitPrice ?? 0),
+      fixedFeeTotal,
+      fixedFees,
+    };
+  }
+
   private formatInvoice<
     T extends {
-      room: {
+      apartment: {
         id: number;
-        roomCode: string;
-        address: string;
+        apartmentCode: string;
         floor: number;
-        basePrice: Prisma.Decimal;
-        status: RoomStatus;
-        tenants: Array<{
+        area: Prisma.Decimal;
+        status: ApartmentStatus;
+      };
+      household: {
+        id: number;
+        householdCode: string;
+        headName: string;
+        phone: string;
+        type: string;
+        residents: Array<{
           id: number;
           fullName: string;
-          phone: string;
+          phone: string | null;
           cccd: string;
         }>;
-      };
+      } | null;
+      managementFee: Prisma.Decimal;
+      areaSnapshot: Prisma.Decimal;
+      electricUnitPrice: Prisma.Decimal;
+      electricTotal: Prisma.Decimal;
+      waterUnitPrice: Prisma.Decimal;
+      waterTotal: Prisma.Decimal;
+      fixedFeeTotal: Prisma.Decimal;
+      totalAmount: Prisma.Decimal;
       fixedFeeDetails: string | null;
     },
   >(invoice: T) {
-    const { tenants, ...roomInfo } = invoice.room;
-    const primaryTenant = tenants[0] ?? null;
+    const headResident = invoice.household?.residents[0] ?? null;
+    const householdInfo = invoice.household
+      ? {
+          id: invoice.household.id,
+          householdCode: invoice.household.householdCode,
+          headName: invoice.household.headName,
+          phone: invoice.household.phone,
+          type: invoice.household.type,
+        }
+      : null;
+
     return {
       ...invoice,
-      room: {
-        ...roomInfo,
-        basePrice: Number(roomInfo.basePrice),
+      apartment: {
+        ...invoice.apartment,
+        area: Number(invoice.apartment.area),
       },
-      primaryTenant,
+      household: householdInfo,
+      headResident,
+      managementFee: Number(invoice.managementFee),
+      areaSnapshot: Number(invoice.areaSnapshot),
+      electricUnitPrice: Number(invoice.electricUnitPrice),
+      electricTotal: Number(invoice.electricTotal),
+      waterUnitPrice: Number(invoice.waterUnitPrice),
+      waterTotal: Number(invoice.waterTotal),
+      fixedFeeTotal: Number(invoice.fixedFeeTotal),
+      totalAmount: Number(invoice.totalAmount),
       fixedFeeItems: this.parseFixedDetails(invoice.fixedFeeDetails),
     };
   }
@@ -99,15 +199,20 @@ export class InvoicesService {
     if (query.year !== undefined) {
       periodWhere.year = query.year;
     }
-    if (query.roomId !== undefined) {
-      periodWhere.roomId = query.roomId;
+    if (query.apartmentId !== undefined) {
+      periodWhere.apartmentId = query.apartmentId;
+    }
+    if (query.householdId !== undefined) {
+      periodWhere.householdId = query.householdId;
     }
 
     const keyword = query.keyword?.trim();
     if (keyword) {
       periodWhere.OR = [
         { invoiceCode: { contains: keyword } },
-        { room: { roomCode: { contains: keyword } } },
+        { apartment: { apartmentCode: { contains: keyword } } },
+        { household: { householdCode: { contains: keyword } } },
+        { household: { headName: { contains: keyword } } },
       ];
     }
 
@@ -172,32 +277,44 @@ export class InvoicesService {
   }
 
   async prepare(dto: PrepareInvoiceDto) {
-    const room = await this.prisma.room.findUnique({
-      where: { id: dto.roomId },
-      select: {
-        id: true,
-        roomCode: true,
-        address: true,
-        floor: true,
-        basePrice: true,
-        status: true,
+    const apartment = await this.prisma.apartment.findUnique({
+      where: { id: dto.apartmentId },
+      include: {
+        household: {
+          select: {
+            id: true,
+            householdCode: true,
+            headName: true,
+            phone: true,
+            type: true,
+            isActive: true,
+          },
+        },
       },
     });
 
-    if (!room) {
-      throw new NotFoundException(`Không tìm thấy phòng với ID ${dto.roomId}`);
+    if (!apartment) {
+      throw new NotFoundException(
+        `Không tìm thấy căn hộ với ID ${dto.apartmentId}`,
+      );
     }
 
-    if (room.status !== RoomStatus.DA_CHO_THUE) {
-      throw new BadRequestException('Phòng đang trống, không thể lập hóa đơn');
+    if (
+      apartment.status === ApartmentStatus.TRONG ||
+      !apartment.household ||
+      !apartment.household.isActive
+    ) {
+      throw new BadRequestException(
+        `Căn hộ ${apartment.apartmentCode} đang trống hoặc chưa có hộ gia đình đang cư trú để lập hóa đơn`,
+      );
     }
 
     const [existingInvoice, prevInvoice, feeConfigs] =
       await this.prisma.$transaction([
         this.prisma.invoice.findUnique({
           where: {
-            roomId_month_year: {
-              roomId: dto.roomId,
+            apartmentId_month_year: {
+              apartmentId: dto.apartmentId,
               month: dto.month,
               year: dto.year,
             },
@@ -206,7 +323,7 @@ export class InvoicesService {
         }),
         this.prisma.invoice.findFirst({
           where: {
-            roomId: dto.roomId,
+            apartmentId: dto.apartmentId,
             OR: [
               { year: { lt: dto.year } },
               { year: dto.year, month: { lt: dto.month } },
@@ -226,24 +343,22 @@ export class InvoicesService {
         }),
       ]);
 
-    const electricConfig = feeConfigs.find((c) => c.code === 'DIEN');
-    const waterConfig = feeConfigs.find((c) => c.code === 'NUOC');
-    const fixedFees = feeConfigs
-      .filter((c) => c.isFixedMonthly)
-      .map((c) => ({
-        code: c.code,
-        name: c.name,
-        unit: c.unit,
-        unitPrice: Number(c.unitPrice),
-      }));
-
-    const fixedFeeTotal = fixedFees.reduce((sum, f) => sum + f.unitPrice, 0);
+    const areaSnapshot = Number(apartment.area);
+    const fees = this.computeCondominiumFees(areaSnapshot, feeConfigs);
 
     return {
-      room: {
-        ...room,
-        basePrice: Number(room.basePrice),
+      apartment: {
+        id: apartment.id,
+        apartmentCode: apartment.apartmentCode,
+        floor: apartment.floor,
+        area: areaSnapshot,
+        status: apartment.status,
       },
+      household: apartment.household ?? null,
+      areaSnapshot,
+      managementUnitPrice: fees.managementUnitPrice,
+      managementFee: fees.managementFee,
+      perM2Fees: fees.perM2Fees,
       month: dto.month,
       year: dto.year,
       alreadyExists: Boolean(existingInvoice),
@@ -254,10 +369,10 @@ export class InvoicesService {
         : null,
       electricOld: prevInvoice ? prevInvoice.electricNew : 0,
       waterOld: prevInvoice ? prevInvoice.waterNew : 0,
-      electricUnitPrice: Number(electricConfig?.unitPrice ?? 0),
-      waterUnitPrice: Number(waterConfig?.unitPrice ?? 0),
-      fixedFeeTotal,
-      fixedFees,
+      electricUnitPrice: fees.electricUnitPrice,
+      waterUnitPrice: fees.waterUnitPrice,
+      fixedFeeTotal: fees.fixedFeeTotal,
+      fixedFees: fees.fixedFees,
     };
   }
 
@@ -287,23 +402,35 @@ export class InvoicesService {
       );
     }
 
-    const room = await this.prisma.room.findUnique({
-      where: { id: dto.roomId },
-      select: { id: true, roomCode: true, basePrice: true, status: true },
+    const apartment = await this.prisma.apartment.findUnique({
+      where: { id: dto.apartmentId },
+      include: {
+        household: {
+          select: { id: true, householdCode: true, isActive: true },
+        },
+      },
     });
 
-    if (!room) {
-      throw new NotFoundException(`Không tìm thấy phòng với ID ${dto.roomId}`);
+    if (!apartment) {
+      throw new NotFoundException(
+        `Không tìm thấy căn hộ với ID ${dto.apartmentId}`,
+      );
     }
 
-    if (room.status !== RoomStatus.DA_CHO_THUE) {
-      throw new BadRequestException('Phòng đang trống, không thể lập hóa đơn');
+    if (
+      apartment.status === ApartmentStatus.TRONG ||
+      !apartment.household ||
+      !apartment.household.isActive
+    ) {
+      throw new BadRequestException(
+        `Căn hộ ${apartment.apartmentCode} đang trống hoặc chưa có hộ gia đình đang cư trú, không thể lập hóa đơn`,
+      );
     }
 
     const existingPeriod = await this.prisma.invoice.findUnique({
       where: {
-        roomId_month_year: {
-          roomId: dto.roomId,
+        apartmentId_month_year: {
+          apartmentId: dto.apartmentId,
           month: dto.month,
           year: dto.year,
         },
@@ -313,7 +440,7 @@ export class InvoicesService {
 
     if (existingPeriod) {
       throw new ConflictException(
-        `Phòng ${room.roomCode} đã có hóa đơn cho kỳ tháng ${dto.month}/${dto.year}`,
+        `Căn hộ ${apartment.apartmentCode} đã có hóa đơn cho kỳ tháng ${dto.month}/${dto.year}`,
       );
     }
 
@@ -322,55 +449,40 @@ export class InvoicesService {
         orderBy: [{ isFixedMonthly: 'asc' }, { id: 'asc' }],
       });
 
-      const electricConfig = feeConfigs.find((c) => c.code === 'DIEN');
-      const waterConfig = feeConfigs.find((c) => c.code === 'NUOC');
-
-      const fixedFeesSnapshot = feeConfigs
-        .filter((c) => c.isFixedMonthly)
-        .map((c) => ({
-          code: c.code,
-          name: c.name,
-          unit: c.unit,
-          unitPrice: Number(c.unitPrice),
-        }));
-
-      const roomPrice = Number(room.basePrice);
-      const electricUnitPrice = Number(electricConfig?.unitPrice ?? 0);
-      const waterUnitPrice = Number(waterConfig?.unitPrice ?? 0);
+      const areaSnapshot = Number(apartment.area);
+      const fees = this.computeCondominiumFees(areaSnapshot, feeConfigs);
 
       const electricUsage = dto.electricNew - dto.electricOld;
-      const electricTotal = electricUsage * electricUnitPrice;
+      const electricTotal = electricUsage * fees.electricUnitPrice;
       const waterUsage = dto.waterNew - dto.waterOld;
-      const waterTotal = waterUsage * waterUnitPrice;
+      const waterTotal = waterUsage * fees.waterUnitPrice;
 
-      const fixedFeeTotal = fixedFeesSnapshot.reduce(
-        (sum, f) => sum + f.unitPrice,
-        0,
-      );
-      const fixedFeeDetails = JSON.stringify(fixedFeesSnapshot);
+      const fixedFeeDetails = JSON.stringify(fees.fixedFees);
       const totalAmount =
-        roomPrice + electricTotal + waterTotal + fixedFeeTotal;
+        fees.managementFee + electricTotal + waterTotal + fees.fixedFeeTotal;
 
-      const invoiceCode = `HD-${dto.year}${String(dto.month).padStart(2, '0')}-${room.roomCode}`;
+      const invoiceCode = `HD-${dto.year}${String(dto.month).padStart(2, '0')}-${apartment.apartmentCode}`;
 
       const created = await tx.invoice.create({
         data: {
           invoiceCode,
-          roomId: dto.roomId,
+          apartmentId: dto.apartmentId,
+          householdId: apartment.household?.id ?? null,
           month: dto.month,
           year: dto.year,
-          roomPrice,
+          managementFee: fees.managementFee,
+          areaSnapshot,
           electricOld: dto.electricOld,
           electricNew: dto.electricNew,
           electricUsage,
-          electricUnitPrice,
+          electricUnitPrice: fees.electricUnitPrice,
           electricTotal,
           waterOld: dto.waterOld,
           waterNew: dto.waterNew,
           waterUsage,
-          waterUnitPrice,
+          waterUnitPrice: fees.waterUnitPrice,
           waterTotal,
-          fixedFeeTotal,
+          fixedFeeTotal: fees.fixedFeeTotal,
           fixedFeeDetails,
           totalAmount,
           dueDate: new Date(dto.dueDate),
@@ -385,7 +497,7 @@ export class InvoicesService {
           action: 'CREATE_INVOICE',
           entityType: 'Invoice',
           entityId: created.id,
-          details: `Lập hóa đơn ${invoiceCode} cho phòng ${room.roomCode} (kỳ ${dto.month}/${dto.year}): tổng ${totalAmount.toLocaleString('vi-VN')}đ`,
+          details: `Lập hóa đơn ${invoiceCode} cho căn hộ ${apartment.apartmentCode} (kỳ ${dto.month}/${dto.year}): tổng ${totalAmount.toLocaleString('vi-VN')}đ`,
         },
         tx,
       );
@@ -398,7 +510,7 @@ export class InvoicesService {
     const existing = await this.prisma.invoice.findUnique({
       where: { id },
       include: {
-        room: { select: { roomCode: true } },
+        apartment: { select: { apartmentCode: true } },
       },
     });
 
@@ -434,7 +546,7 @@ export class InvoicesService {
     const waterUsage = waterNew - waterOld;
     const waterTotal = waterUsage * Number(existing.waterUnitPrice);
     const totalAmount =
-      Number(existing.roomPrice) +
+      Number(existing.managementFee) +
       electricTotal +
       waterTotal +
       Number(existing.fixedFeeTotal);
@@ -463,7 +575,7 @@ export class InvoicesService {
           action: 'UPDATE_INVOICE',
           entityType: 'Invoice',
           entityId: id,
-          details: `Cập nhật chỉ số hóa đơn ${existing.invoiceCode} (${existing.room.roomCode}): tổng tiền ${totalAmount.toLocaleString('vi-VN')}đ`,
+          details: `Cập nhật chỉ số hóa đơn ${existing.invoiceCode} (${existing.apartment.apartmentCode}): tổng tiền ${totalAmount.toLocaleString('vi-VN')}đ`,
         },
         tx,
       );
@@ -477,7 +589,7 @@ export class InvoicesService {
       const existing = await tx.invoice.findUnique({
         where: { id },
         include: {
-          room: { select: { roomCode: true } },
+          apartment: { select: { apartmentCode: true } },
         },
       });
 
@@ -507,7 +619,7 @@ export class InvoicesService {
           action: 'PAY_INVOICE',
           entityType: 'Invoice',
           entityId: id,
-          details: `Xác nhận thu tiền hóa đơn ${existing.invoiceCode} (${existing.room.roomCode}): ${Number(existing.totalAmount).toLocaleString('vi-VN')}đ (${dto.paymentMethod})`,
+          details: `Xác nhận thu tiền hóa đơn ${existing.invoiceCode} (${existing.apartment.apartmentCode}): ${Number(existing.totalAmount).toLocaleString('vi-VN')}đ (${dto.paymentMethod})`,
         },
         tx,
       );
@@ -520,7 +632,7 @@ export class InvoicesService {
     const existing = await this.prisma.invoice.findUnique({
       where: { id },
       include: {
-        room: { select: { roomCode: true } },
+        apartment: { select: { apartmentCode: true } },
       },
     });
 
@@ -543,7 +655,7 @@ export class InvoicesService {
           action: 'DELETE_INVOICE',
           entityType: 'Invoice',
           entityId: id,
-          details: `Xóa hóa đơn ${existing.invoiceCode} (${existing.room.roomCode})`,
+          details: `Xóa hóa đơn ${existing.invoiceCode} (${existing.apartment.apartmentCode})`,
         },
         tx,
       );

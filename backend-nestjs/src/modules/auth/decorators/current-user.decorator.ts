@@ -8,7 +8,7 @@ export interface AuthUser {
   phone: string | null;
   role: Role;
   isActive: boolean;
-  tenantId: number | null;
+  residentId: number | null;
 }
 
 export const CurrentUser = createParamDecorator(

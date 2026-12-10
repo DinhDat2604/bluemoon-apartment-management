@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   IsBoolean,
+  IsIn,
   IsNotEmpty,
   IsNumber,
   IsOptional,
@@ -41,9 +42,25 @@ export class CreateFeeConfigDto {
   unitPrice: number;
 
   @ApiPropertyOptional({
+    example: 'PER_M2',
+    enum: ['PER_M2', 'METER', 'FIXED'],
+    default: 'FIXED',
+    description:
+      'Cách tính phí: PER_M2 (theo diện tích m²), METER (theo chỉ số đồng hồ), FIXED (cố định theo hộ)',
+  })
+  @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim().toUpperCase() || undefined : value,
+  )
+  @IsIn(['PER_M2', 'METER', 'FIXED'], {
+    message: 'calcType phải là PER_M2, METER hoặc FIXED',
+  })
+  calcType?: 'PER_M2' | 'METER' | 'FIXED';
+
+  @ApiPropertyOptional({
     default: false,
     description:
-      'true: phí cố định hàng tháng; false: tính theo chỉ số đồng hồ',
+      'true: khoản thu định kỳ hàng tháng (PER_M2/FIXED); false: tính theo chỉ số đồng hồ (METER)',
   })
   @IsOptional()
   @IsBoolean({ message: 'isFixedMonthly phải là kiểu boolean' })

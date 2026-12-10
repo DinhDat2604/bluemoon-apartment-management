@@ -37,7 +37,7 @@ export function ProtectedRoute({
 
   if (allowedRoles && !allowedRoles.includes(user.role)) {
     const fallbackPath =
-      user.role === 'TENANT' ? '/tenant-portal' : '/dashboard';
+      user.role === 'RESIDENT' ? '/resident-portal' : '/dashboard';
     return <Navigate to={fallbackPath} replace />;
   }
 

@@ -33,6 +33,11 @@ export class FeeConfigsService {
       );
     }
 
+    const calcType =
+      dto.calcType ?? (dto.isFixedMonthly ? 'FIXED' : 'METER');
+    const isFixedMonthly =
+      dto.isFixedMonthly ?? (calcType === 'PER_M2' || calcType === 'FIXED');
+
     return this.prisma.$transaction(async (tx) => {
       const created = await tx.feeConfig.create({
         data: {
@@ -40,7 +45,8 @@ export class FeeConfigsService {
           name: dto.name,
           unit: dto.unit,
           unitPrice: dto.unitPrice,
-          isFixedMonthly: dto.isFixedMonthly ?? false,
+          calcType,
+          isFixedMonthly,
         },
       });
 
@@ -94,6 +100,7 @@ export class FeeConfigsService {
           ...(dto.name !== undefined && { name: dto.name }),
           ...(dto.unit !== undefined && { unit: dto.unit }),
           ...(dto.unitPrice !== undefined && { unitPrice: dto.unitPrice }),
+          ...(dto.calcType !== undefined && { calcType: dto.calcType }),
           ...(dto.isFixedMonthly !== undefined && {
             isFixedMonthly: dto.isFixedMonthly,
           }),

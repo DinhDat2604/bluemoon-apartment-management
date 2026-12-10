@@ -30,18 +30,18 @@ const { Title, Text, Paragraph } = Typography;
 const HIGHLIGHTS = [
   {
     icon: <ApartmentOutlined style={{ fontSize: 20, color: '#93C5FD' }} />,
-    title: 'Quản lý Phòng & Sơ đồ Trực quan',
-    desc: 'Theo dõi trạng thái trống / đã thuê theo từng cơ sở, tầng và hồ sơ khách cư trú.',
+    title: 'Quản lý Căn hộ & Sơ đồ 30 Tầng',
+    desc: 'Theo dõi trạng thái trống, chính chủ, cho thuê trên 30 tầng và hồ sơ hộ gia đình.',
   },
   {
     icon: <DollarOutlined style={{ fontSize: 20, color: '#FCD34D' }} />,
-    title: 'Hóa đơn Điện Nước & Biên lai Minh bạch',
-    desc: 'Chốt chỉ số điện nước hàng tháng, snapshot đơn giá và xuất biên lai PDF / ảnh PNG.',
+    title: 'Hóa đơn Phí Quản lý & Điện Nước',
+    desc: 'Tự động tính phí theo diện tích m², chốt công tơ và xuất biên lai PDF / ảnh PNG.',
   },
   {
     icon: <TeamOutlined style={{ fontSize: 20, color: '#6EE7B7' }} />,
-    title: 'Cổng Thông tin Di động Khách thuê',
-    desc: 'Khách thuê tra cứu thông tin phòng, chỉ số công tơ và lịch sử đóng tiền mọi lúc.',
+    title: 'Cổng Thông tin Di động Cư dân',
+    desc: 'Cư dân tra cứu căn hộ, nhân khẩu trong hộ, chỉ số công tơ và hóa đơn mọi lúc.',
   },
 ];
 
@@ -54,7 +54,7 @@ export function LoginPage() {
   if (isAuthenticated && user) {
     return (
       <Navigate
-        to={user.role === 'TENANT' ? '/tenant-portal' : '/dashboard'}
+        to={user.role === 'RESIDENT' ? '/resident-portal' : '/dashboard'}
         replace
       />
     );
@@ -66,7 +66,7 @@ export function LoginPage() {
       const loggedUser = await login(values.username.trim(), values.password);
       message.success('Đăng nhập thành công!');
       navigate(
-        loggedUser.role === 'TENANT' ? '/tenant-portal' : '/dashboard',
+        loggedUser.role === 'RESIDENT' ? '/resident-portal' : '/dashboard',
         { replace: true },
       );
     } catch {
@@ -170,7 +170,7 @@ export function LoginPage() {
               fontWeight: 600,
             }}
           >
-            Nền tảng Quản trị Nhà trọ &amp; Phòng cho thuê
+            Nền tảng Quản trị Chung cư BlueMoon 30 Tầng
           </Tag>
           <Title
             level={1}
@@ -193,9 +193,9 @@ export function LoginPage() {
               marginBottom: 32,
             }}
           >
-            Hệ thống quản lý tập trung cho Chủ nhà và Cổng tra cứu tiện lợi cho
-            Khách thuê: minh bạch chỉ số điện nước, quản lý tạm trú và đối soát
-            công nợ từng phòng.
+            Hệ thống quản lý tập trung cho Ban Quản Trị và Cổng tra cứu tiện
+            lợi cho Cư dân: minh bạch phí quản lý theo m², chỉ số điện nước, quản
+            lý hộ gia đình và công nợ từng căn hộ.
           </Paragraph>
 
           <Space orientation="vertical" size={18} style={{ width: '100%' }}>
@@ -312,7 +312,7 @@ export function LoginPage() {
               Đăng nhập hệ thống
             </Title>
             <Text type="secondary" style={{ fontSize: 14 }}>
-              BlueMoon — Cổng Quản lý Chủ nhà &amp; Khách thuê
+              BlueMoon Tower — Cổng Ban Quản Trị &amp; Cư dân
             </Text>
           </div>
 
@@ -366,9 +366,9 @@ export function LoginPage() {
           </Form>
 
           <div style={{ textAlign: 'center', marginBottom: 24 }}>
-            <Text type="secondary">Bạn là khách thuê mới? </Text>
+            <Text type="secondary">Bạn là cư dân mới? </Text>
             <Link to="/register" style={{ fontWeight: 600, color: '#1E3A8A' }}>
-              Đăng ký tài khoản khách thuê
+              Đăng ký tài khoản cư dân
             </Link>
           </div>
 
@@ -404,7 +404,7 @@ export function LoginPage() {
                     borderColor: '#CBD5E1',
                   }}
                 >
-                  Chủ nhà (admin)
+                  Quản trị (admin)
                 </Button>
               </Col>
               <Col span={12}>
@@ -412,14 +412,14 @@ export function LoginPage() {
                   block
                   size="middle"
                   icon={<UserOutlined />}
-                  onClick={() => handleQuickFill('tenant1', 'Tenant@123')}
+                  onClick={() => handleQuickFill('resident1', 'Resident@123')}
                   style={{
                     fontWeight: 500,
                     color: '#059669',
                     borderColor: '#CBD5E1',
                   }}
                 >
-                  Khách thuê (tenant1)
+                  Cư dân (resident1)
                 </Button>
               </Col>
             </Row>
@@ -427,8 +427,8 @@ export function LoginPage() {
               type="secondary"
               style={{ fontSize: 11, display: 'block', marginTop: 8 }}
             >
-              Chủ nhà: <Text code>admin / Admin@123</Text> · Khách thuê:{' '}
-              <Text code>tenant1 / Tenant@123</Text>
+              Ban Quản Trị: <Text code>admin / Admin@123</Text> · Cư dân:{' '}
+              <Text code>resident1 / Resident@123</Text>
             </Text>
           </div>
         </div>

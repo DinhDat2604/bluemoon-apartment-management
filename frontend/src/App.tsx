@@ -4,17 +4,18 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { MainLayout } from './layouts/MainLayout';
+import { ApartmentsPage } from './pages/ApartmentsPage';
 import { AuditLogsPage } from './pages/AuditLogsPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { FeeConfigsPage } from './pages/FeeConfigsPage';
+import { HouseholdsPage } from './pages/HouseholdsPage';
 import { InvoicesPage } from './pages/InvoicesPage';
 import { LoginPage } from './pages/LoginPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RegisterPage } from './pages/RegisterPage';
 import { ReportsPage } from './pages/ReportsPage';
-import { RoomsPage } from './pages/RoomsPage';
-import { TenantPortalPage } from './pages/TenantPortalPage';
-import { TenantsPage } from './pages/TenantsPage';
+import { ResidentsPage } from './pages/ResidentsPage';
+import { ResidentPortalPage } from './pages/ResidentPortalPage';
 import { UsersPage } from './pages/UsersPage';
 
 function RoleHomeRedirect() {
@@ -30,7 +31,7 @@ function RoleHomeRedirect() {
 
   return (
     <Navigate
-      to={user.role === 'TENANT' ? '/tenant-portal' : '/dashboard'}
+      to={user.role === 'RESIDENT' ? '/resident-portal' : '/dashboard'}
       replace
     />
   );
@@ -94,17 +95,17 @@ export function App() {
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
 
-            {/* Cổng thông tin Di động Khách thuê (chỉ TENANT) */}
+            {/* Cổng thông tin Di động Cư dân (chỉ RESIDENT) */}
             <Route
-              path="/tenant-portal"
+              path="/resident-portal"
               element={
-                <ProtectedRoute allowedRoles={['TENANT']}>
-                  <TenantPortalPage />
+                <ProtectedRoute allowedRoles={['RESIDENT']}>
+                  <ResidentPortalPage />
                 </ProtectedRoute>
               }
             />
 
-            {/* Các route Quản trị (chỉ ADMIN_BQT & STAFF_BQT) */}
+            {/* Các route Quản trị Ban Quản Trị Chung cư (ADMIN_BQT & STAFF_BQT) */}
             <Route
               element={
                 <ProtectedRoute allowedRoles={['ADMIN_BQT', 'STAFF_BQT']}>
@@ -114,8 +115,9 @@ export function App() {
             >
               <Route path="/" element={<RoleHomeRedirect />} />
               <Route path="/dashboard" element={<DashboardPage />} />
-              <Route path="/rooms" element={<RoomsPage />} />
-              <Route path="/tenants" element={<TenantsPage />} />
+              <Route path="/apartments" element={<ApartmentsPage />} />
+              <Route path="/households" element={<HouseholdsPage />} />
+              <Route path="/residents" element={<ResidentsPage />} />
               <Route path="/fee-configs" element={<FeeConfigsPage />} />
               <Route path="/invoices" element={<InvoicesPage />} />
               <Route path="/reports" element={<ReportsPage />} />

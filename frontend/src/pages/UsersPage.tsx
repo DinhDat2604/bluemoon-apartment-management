@@ -23,13 +23,13 @@ import {
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { tenantsApi } from '../api/tenantsApi';
+import { residentsApi } from '../api/residentsApi';
 import { usersApi } from '../api/usersApi';
 import { useAuth } from '../context/AuthContext';
 import type {
   AssignUserPayload,
+  Resident,
   Role,
-  Tenant,
   UserAccountItem,
 } from '../types/api';
 import { formatDateTime } from '../utils/format';
@@ -41,13 +41,13 @@ const STRONG_PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/;
 type AssignMode = 'CREATE' | 'LINK';
 
 const ROLE_META: Record<Role, { label: string; color: string }> = {
-  ADMIN_BQT: { label: 'Chủ nhà', color: 'blue' },
-  STAFF_BQT: { label: 'Nhân viên', color: 'cyan' },
-  TENANT: { label: 'Khách thuê', color: 'green' },
+  ADMIN_BQT: { label: 'Ban Quản Trị', color: 'blue' },
+  STAFF_BQT: { label: 'Nhân viên BQT', color: 'cyan' },
+  RESIDENT: { label: 'Cư dân', color: 'green' },
 };
 
 interface AssignFormValues {
-  tenantId: number;
+  residentId: number;
   userId?: number;
   username?: string;
   password?: string;
@@ -74,7 +74,7 @@ export function UsersPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [assignMode, setAssignMode] = useState<AssignMode>('CREATE');
   const [submitting, setSubmitting] = useState(false);
-  const [allTenants, setAllTenants] = useState<Tenant[]>([]);
+  const [allResidents, setAllResidents] = useState<Resident[]>([]);
   const [allUsers, setAllUsers] = useState<UserAccountItem[]>([]);
   const [optionsLoading, setOptionsLoading] = useState(false);
   const [form] = Form.useForm<AssignFormValues>();
@@ -120,11 +120,11 @@ export function UsersPage() {
   const loadAssignOptions = async () => {
     setOptionsLoading(true);
     try {
-      const [tenantsRes, usersRes] = await Promise.all([
-        tenantsApi.getTenants({ page: 1, limit: 100, isActive: true }),
+      const [residentsRes, usersRes] = await Promise.all([
+        residentsApi.getResidents({ page: 1, limit: 100, isActive: true }),
         usersApi.getUsers({ page: 1, limit: 100 }),
       ]);
-      setAllTenants(tenantsRes.items);
+      setAllResidents(residentsRes.items);
       setAllUsers(usersRes.items);
     } catch {
       // Lỗi đã được hiển thị qua axiosClient interceptor
@@ -151,20 +151,20 @@ export function UsersPage() {
       const payload: AssignUserPayload =
         assignMode === 'CREATE'
           ? {
-              tenantId: values.tenantId,
+              residentId: values.residentId,
               username: values.username?.trim(),
               password: values.password,
             }
           : {
-              tenantId: values.tenantId,
+              residentId: values.residentId,
               userId: values.userId,
             };
 
       await usersApi.assignUser(payload);
       message.success(
         assignMode === 'CREATE'
-          ? 'Cấp tài khoản mới cho khách thuê thành công!'
-          : 'Liên kết tài khoản với phòng khách thuê thành công!',
+          ? 'Cấp tài khoản mới cho cư dân thành công!'
+          : 'Liên kết tài khoản với căn hộ cư dân thành công!',
       );
       setModalOpen(false);
       form.resetFields();
@@ -210,24 +210,24 @@ export function UsersPage() {
     setPage(1);
   };
 
-  const { unlinkedTenantOptions, unassignedUserOptions } = useMemo(() => {
-    const linkedTenantIds = new Set(
+  const { unlinkedResidentOptions, unassignedUserOptions } = useMemo(() => {
+    const linkedResidentIds = new Set(
       allUsers
-        .map((u) => u.tenantId)
+        .map((u) => u.residentId)
         .filter((id): id is number => id !== null && id !== undefined),
     );
 
-    const tenantOpts = allTenants
-      .filter((t) => !linkedTenantIds.has(t.id))
-      .map((t) => ({
-        value: t.id,
-        label: `${t.fullName} — Phòng ${t.room?.roomCode ?? '?'} (CCCD: ${t.cccd})`,
+    const residentOpts = allResidents
+      .filter((r) => !linkedResidentIds.has(r.id))
+      .map((r) => ({
+        value: r.id,
+        label: `${r.fullName} — Căn hộ ${r.household?.apartment?.apartmentCode ?? '?'} (${r.household?.householdCode ?? ''}) · CCCD: ${r.cccd}`,
         searchText:
-          `${t.fullName} ${t.room?.roomCode ?? ''} ${t.cccd} ${t.phone}`.toLowerCase(),
+          `${r.fullName} ${r.household?.apartment?.apartmentCode ?? ''} ${r.household?.householdCode ?? ''} ${r.cccd} ${r.phone ?? ''}`.toLowerCase(),
       }));
 
     const userOpts = allUsers
-      .filter((u) => u.role === 'TENANT' && u.tenantId === null)
+      .filter((u) => u.role === 'RESIDENT' && u.residentId === null)
       .map((u) => ({
         value: u.id,
         label: `@${u.username} — ${u.fullName}${u.phone ? ` (${u.phone})` : ''}`,
@@ -236,10 +236,10 @@ export function UsersPage() {
       }));
 
     return {
-      unlinkedTenantOptions: tenantOpts,
+      unlinkedResidentOptions: residentOpts,
       unassignedUserOptions: userOpts,
     };
-  }, [allTenants, allUsers]);
+  }, [allResidents, allUsers]);
 
   const columns: ColumnsType<UserAccountItem> = [
     {
@@ -278,29 +278,31 @@ export function UsersPage() {
       },
     },
     {
-      title: 'Phòng & Hồ sơ khách thuê liên kết',
-      key: 'tenant',
+      title: 'Căn hộ & Hồ sơ cư dân liên kết',
+      key: 'resident',
       render: (_, record) =>
-        record.tenant ? (
+        record.resident ? (
           <Space orientation="vertical" size={0}>
             <Text strong>
-              {record.tenant.room ? (
+              {record.resident.household?.apartment ? (
                 <span style={{ color: '#1E3A8A' }}>
-                  Phòng {record.tenant.room.roomCode}
+                  Căn hộ {record.resident.household.apartment.apartmentCode}
                 </span>
               ) : (
-                'Chưa rõ phòng'
+                'Chưa rõ căn hộ'
               )}{' '}
-              — {record.tenant.fullName}
+              — {record.resident.fullName}
             </Text>
             <Text type="secondary" style={{ fontSize: 12 }} className="tabular-nums">
-              CCCD: {record.tenant.cccd} · {record.tenant.room?.address ?? ''}
+              CCCD: {record.resident.cccd} · Hộ{' '}
+              {record.resident.household?.householdCode ?? '—'} (Tầng{' '}
+              {record.resident.household?.apartment?.floor ?? '?'})
             </Text>
           </Space>
         ) : (
           <Text type="secondary">
-            {record.role === 'TENANT'
-              ? 'Chưa gắn hồ sơ phòng'
+            {record.role === 'RESIDENT'
+              ? 'Chưa gắn căn hộ'
               : 'Tài khoản quản trị'}
           </Text>
         ),
@@ -372,7 +374,7 @@ export function UsersPage() {
         title={
           <Space>
             <UserSwitchOutlined style={{ color: '#1E3A8A' }} />
-            <span>Quản lý Tài khoản &amp; Phân quyền Khách thuê (FT-11)</span>
+            <span>Quản lý Tài khoản &amp; Phân quyền Cư dân</span>
           </Space>
         }
       >
@@ -390,7 +392,7 @@ export function UsersPage() {
             <Input.Search
               allowClear
               enterButton
-              placeholder="Tìm username, họ tên, mã phòng..."
+              placeholder="Tìm username, họ tên, mã căn hộ..."
               style={{ width: 280 }}
               value={searchInput}
               onChange={(e) => handleSearchInputChange(e.target.value)}
@@ -403,9 +405,9 @@ export function UsersPage() {
               style={{ width: 165 }}
               value={roleFilter}
               options={[
-                { value: 'ADMIN_BQT', label: 'Chủ nhà (ADMIN)' },
-                { value: 'STAFF_BQT', label: 'Nhân viên (STAFF)' },
-                { value: 'TENANT', label: 'Khách thuê (TENANT)' },
+                { value: 'ADMIN_BQT', label: 'Ban Quản Trị (ADMIN)' },
+                { value: 'STAFF_BQT', label: 'Nhân viên BQT (STAFF)' },
+                { value: 'RESIDENT', label: 'Cư dân (RESIDENT)' },
               ]}
               onChange={(val) => {
                 setRoleFilter(val);
@@ -460,14 +462,14 @@ export function UsersPage() {
 
       {/* Modal Cấp / Liên kết tài khoản khách thuê */}
       <Modal
-        title="Cấp / Liên kết tài khoản Khách thuê"
+        title="Cấp / Liên kết tài khoản Cư dân"
         open={modalOpen}
         onCancel={() => setModalOpen(false)}
         onOk={() => form.submit()}
         okText={
           assignMode === 'CREATE'
             ? 'Cấp tài khoản mới'
-            : 'Liên kết phòng cho tài khoản'
+            : 'Liên kết căn hộ cho tài khoản'
         }
         cancelText="Hủy"
         confirmLoading={submitting}
@@ -485,11 +487,11 @@ export function UsersPage() {
             onChange={handleModeChange}
             options={[
               {
-                label: 'Tạo tài khoản mới cho khách thuê',
+                label: 'Tạo tài khoản mới cho cư dân',
                 value: 'CREATE',
               },
               {
-                label: 'Gắn phòng cho tài khoản tự đăng ký',
+                label: 'Gắn căn hộ cho tài khoản tự đăng ký',
                 value: 'LINK',
               },
             ]}
@@ -503,7 +505,7 @@ export function UsersPage() {
           >
             {assignMode === 'LINK' && (
               <Form.Item
-                label="Chọn tài khoản Khách thuê đã tự đăng ký (chưa gắn phòng)"
+                label="Chọn tài khoản Cư dân đã tự đăng ký (chưa gắn căn hộ)"
                 name="userId"
                 rules={[
                   { required: true, message: 'Vui lòng chọn tài khoản' },
@@ -512,7 +514,7 @@ export function UsersPage() {
                 <Select
                   showSearch
                   loading={optionsLoading}
-                  placeholder="Chọn tài khoản chưa gắn phòng..."
+                  placeholder="Chọn tài khoản chưa gắn căn hộ..."
                   options={unassignedUserOptions}
                   filterOption={(input, option) =>
                     (option?.searchText ?? '').includes(
@@ -524,17 +526,17 @@ export function UsersPage() {
             )}
 
             <Form.Item
-              label="Chọn hồ sơ Khách thuê / Phòng tương ứng"
-              name="tenantId"
+              label="Chọn hồ sơ Cư dân / Căn hộ tương ứng"
+              name="residentId"
               rules={[
-                { required: true, message: 'Vui lòng chọn hồ sơ khách thuê' },
+                { required: true, message: 'Vui lòng chọn hồ sơ cư dân' },
               ]}
             >
               <Select
                 showSearch
                 loading={optionsLoading}
-                placeholder="Chọn khách thuê chưa có tài khoản..."
-                options={unlinkedTenantOptions}
+                placeholder="Chọn cư dân chưa có tài khoản..."
+                options={unlinkedResidentOptions}
                 filterOption={(input, option) =>
                   (option?.searchText ?? '').includes(
                     input.trim().toLowerCase(),
@@ -550,7 +552,7 @@ export function UsersPage() {
                   showIcon
                   style={{ marginBottom: 14 }}
                   title="Mật khẩu khởi tạo phải đạt chuẩn bảo mật"
-                  description="Tối thiểu 8 ký tự, gồm ít nhất 1 chữ hoa, 1 chữ thường và 1 chữ số (VD: Tenant@123)."
+                  description="Tối thiểu 8 ký tự, gồm ít nhất 1 chữ hoa, 1 chữ thường và 1 chữ số (VD: Resident@123)."
                 />
 
                 <Form.Item
@@ -563,7 +565,7 @@ export function UsersPage() {
                 >
                   <Input
                     prefix={<UserOutlined style={{ color: '#64748B' }} />}
-                    placeholder="VD: tenant_p102"
+                    placeholder="VD: resident_p0101"
                   />
                 </Form.Item>
 
@@ -581,7 +583,7 @@ export function UsersPage() {
                 >
                   <Input.Password
                     prefix={<LockOutlined style={{ color: '#64748B' }} />}
-                    placeholder="VD: Tenant@123"
+                    placeholder="VD: Resident@123"
                   />
                 </Form.Item>
               </>

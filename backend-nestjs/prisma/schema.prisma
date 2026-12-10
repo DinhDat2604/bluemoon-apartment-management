@@ -15,12 +15,23 @@ datasource db {
 enum Role {
   ADMIN_BQT
   STAFF_BQT
-  TENANT
+  RESIDENT
 }
 
-enum RoomStatus {
-  CON_TRONG
-  DA_CHO_THUE
+enum ApartmentStatus {
+  TRONG
+  CHINH_CHU
+  CHO_THUE
+}
+
+enum HouseholdType {
+  CHINH_CHU
+  THUE_NHA
+}
+
+enum ResidenceType {
+  THUONG_TRU
+  TAM_TRU
 }
 
 enum InvoiceStatus {
@@ -41,29 +52,75 @@ model User {
   phone        String?
   role         Role       @default(ADMIN_BQT)
   isActive     Boolean    @default(true) @map("is_active")
-  tenantId     Int?       @unique @map("tenant_id")
-  tenant       Tenant?    @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+  residentId   Int?       @unique @map("resident_id")
+  resident     Resident?  @relation(fields: [residentId], references: [id], onDelete: SetNull)
   createdAt    DateTime   @default(now())
   auditLogs    AuditLog[]
 
   @@map("users")
 }
 
-model Room {
-  id        Int        @id @default(autoincrement())
-  roomCode  String     @unique @map("room_code")
-  address   String
-  floor     Int
-  basePrice Decimal    @db.Decimal(12, 2) @map("base_price")
-  status    RoomStatus @default(CON_TRONG)
-  createdAt DateTime   @default(now()) @map("created_at")
-  updatedAt DateTime   @updatedAt @map("updated_at")
-  tenants   Tenant[]
-  invoices  Invoice[]
+model Apartment {
+  id            Int             @id @default(autoincrement())
+  apartmentCode String          @unique @map("apartment_code")
+  floor         Int
+  area          Decimal         @db.Decimal(8, 2)
+  status        ApartmentStatus @default(TRONG)
+  note          String?
+  createdAt     DateTime        @default(now()) @map("created_at")
+  updatedAt     DateTime        @updatedAt @map("updated_at")
+  household     Household?
+  invoices      Invoice[]
 
+  @@index([floor])
   @@index([status])
-  @@index([address, floor])
-  @@map("rooms")
+  @@map("apartments")
+}
+
+model Household {
+  id            Int           @id @default(autoincrement())
+  householdCode String        @unique @map("household_code")
+  apartmentId   Int           @unique @map("apartment_id")
+  apartment     Apartment     @relation(fields: [apartmentId], references: [id], onDelete: Restrict)
+  headName      String        @map("head_name")
+  phone         String
+  type          HouseholdType @default(CHINH_CHU)
+  moveInDate    DateTime      @db.Date @map("move_in_date")
+  isActive      Boolean       @default(true) @map("is_active")
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+  residents     Resident[]
+  invoices      Invoice[]
+
+  @@index([type])
+  @@index([isActive])
+  @@map("households")
+}
+
+model Resident {
+  id               Int           @id @default(autoincrement())
+  householdId      Int           @map("household_id")
+  household        Household     @relation(fields: [householdId], references: [id], onDelete: Restrict)
+  fullName         String        @map("full_name")
+  dob              DateTime?     @db.Date
+  gender           String?
+  cccd             String        @unique
+  phone            String?
+  backupPhone      String?       @map("backup_phone")
+  permanentAddress String        @map("permanent_address")
+  relationship     String        @default("Thành viên")
+  residenceType    ResidenceType @default(THUONG_TRU) @map("residence_type")
+  startDate        DateTime      @db.Date @map("start_date")
+  isHead           Boolean       @default(false) @map("is_head")
+  isActive         Boolean       @default(true) @map("is_active")
+  user             User?
+  createdAt        DateTime      @default(now()) @map("created_at")
+  updatedAt        DateTime      @updatedAt @map("updated_at")
+
+  @@index([cccd])
+  @@index([phone])
+  @@index([householdId, isActive])
+  @@map("residents")
 }
 
 model FeeConfig {
@@ -72,33 +129,11 @@ model FeeConfig {
   name           String
   unit           String
   unitPrice      Decimal  @db.Decimal(12, 2) @map("unit_price")
+  calcType       String   @default("FIXED") @map("calc_type")
   isFixedMonthly Boolean  @default(false) @map("is_fixed_monthly")
   updatedAt      DateTime @updatedAt @map("updated_at")
 
   @@map("fee_configs")
-}
-
-model Tenant {
-  id               Int      @id @default(autoincrement())
-  roomId           Int      @map("room_id")
-  room             Room     @relation(fields: [roomId], references: [id], onDelete: Restrict)
-  fullName         String   @map("full_name")
-  cccd             String   @unique
-  phone            String
-  backupPhone      String?  @map("backup_phone")
-  permanentAddress String   @map("permanent_address")
-  startDate        DateTime @db.Date @map("start_date")
-  isPrimary        Boolean  @default(false) @map("is_primary")
-  isActive         Boolean  @default(true) @map("is_active")
-  user             User?
-  createdAt        DateTime @default(now()) @map("created_at")
-  updatedAt        DateTime @updatedAt @map("updated_at")
-
-  @@index([cccd])
-  @@index([phone])
-  @@index([roomId])
-  @@index([roomId, isActive])
-  @@map("tenants")
 }
 
 model AuditLog {
@@ -117,11 +152,14 @@ model AuditLog {
 model Invoice {
   id                Int            @id @default(autoincrement())
   invoiceCode       String         @unique @map("invoice_code")
-  roomId            Int            @map("room_id")
-  room              Room           @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  apartmentId       Int            @map("apartment_id")
+  apartment         Apartment      @relation(fields: [apartmentId], references: [id], onDelete: Restrict)
+  householdId       Int?           @map("household_id")
+  household         Household?     @relation(fields: [householdId], references: [id], onDelete: SetNull)
   month             Int
   year              Int
-  roomPrice         Decimal        @db.Decimal(12, 2) @map("room_price")
+  managementFee     Decimal        @db.Decimal(12, 2) @map("management_fee")
+  areaSnapshot      Decimal        @db.Decimal(8, 2) @map("area_snapshot")
   electricOld       Int            @map("electric_old")
   electricNew       Int            @map("electric_new")
   electricUsage     Int            @map("electric_usage")
@@ -141,8 +179,9 @@ model Invoice {
   paidAt            DateTime?      @map("paid_at")
   createdAt         DateTime       @default(now()) @map("created_at")
 
-  @@unique([roomId, month, year])
-  @@index([roomId, year, month])
+  @@unique([apartmentId, month, year])
+  @@index([apartmentId, year, month])
+  @@index([householdId])
   @@index([status, dueDate])
   @@index([year, month])
   @@map("invoices")

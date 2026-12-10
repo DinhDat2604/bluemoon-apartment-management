@@ -3,11 +3,11 @@ import { Type } from 'class-transformer';
 import { IsInt, Max, Min } from 'class-validator';
 
 export class PrepareInvoiceDto {
-  @ApiProperty({ example: 1, minimum: 1, description: 'ID phòng cần lập hóa đơn' })
+  @ApiProperty({ example: 1, minimum: 1, description: 'ID căn hộ cần lập hóa đơn' })
   @Type(() => Number)
-  @IsInt({ message: 'roomId phải là số nguyên' })
-  @Min(1, { message: 'roomId phải lớn hơn hoặc bằng 1' })
-  roomId: number;
+  @IsInt({ message: 'apartmentId phải là số nguyên' })
+  @Min(1, { message: 'apartmentId phải lớn hơn hoặc bằng 1' })
+  apartmentId: number;
 
   @ApiProperty({ example: 12, minimum: 1, maximum: 12, description: 'Tháng kỳ hóa đơn' })
   @Type(() => Number)

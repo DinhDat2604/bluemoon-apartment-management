@@ -7,10 +7,10 @@ import { PaginationDto } from '../../../common/dto/pagination.dto';
 export class QueryUsersDto extends PaginationDto {
   @ApiPropertyOptional({
     enum: Role,
-    description: 'Lọc theo vai trò (ADMIN_BQT, STAFF_BQT, TENANT)',
+    description: 'Lọc theo vai trò (ADMIN_BQT, STAFF_BQT, RESIDENT)',
   })
   @IsOptional()
-  @IsEnum(Role, { message: 'role phải là ADMIN_BQT, STAFF_BQT hoặc TENANT' })
+  @IsEnum(Role, { message: 'role phải là ADMIN_BQT, STAFF_BQT hoặc RESIDENT' })
   role?: Role;
 
   @ApiPropertyOptional({

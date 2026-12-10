@@ -14,19 +14,20 @@ import {
   InputNumber,
   Modal,
   Row,
+  Select,
   Space,
-  Switch,
   Table,
   Tag,
   Typography,
   message,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { feeConfigsApi } from '../api/feeConfigsApi';
 import { useAuth } from '../context/AuthContext';
 import type {
   CreateFeeConfigPayload,
+  FeeCalcType,
   FeeConfig,
   UpdateFeeConfigPayload,
 } from '../types/api';
@@ -39,42 +40,67 @@ interface FeeConfigFormValues {
   name: string;
   unit: string;
   unitPrice: number;
-  isFixedMonthly: boolean;
+  calcType: FeeCalcType;
 }
+
+const CALC_TYPE_META: Record<
+  FeeCalcType,
+  { label: string; color: string; hint: string }
+> = {
+  PER_M2: {
+    label: 'Theo diện tích m²',
+    color: 'blue',
+    hint: 'Nhân với diện tích căn hộ (m²)',
+  },
+  METER: {
+    label: 'Theo chỉ số đồng hồ',
+    color: 'cyan',
+    hint: 'Nhân với sản lượng tiêu thụ (kWh / m³)',
+  },
+  FIXED: {
+    label: 'Cố định theo hộ/tháng',
+    color: 'purple',
+    hint: 'Thu cố định hàng tháng theo mỗi hộ',
+  },
+};
 
 export function FeeConfigsPage() {
   const { user } = useAuth();
   const isAdmin = user?.role === 'ADMIN_BQT';
 
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [items, setItems] = useState<FeeConfig[]>([]);
   const [modalOpen, setModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [editingConfig, setEditingConfig] = useState<FeeConfig | null>(null);
+  const [refreshTick, setRefreshTick] = useState(0);
   const [form] = Form.useForm<FeeConfigFormValues>();
 
-  const fetchFeeConfigs = useCallback(async () => {
-    setLoading(true);
-    try {
-      const data = await feeConfigsApi.getFeeConfigs();
-      setItems(data);
-    } catch {
-      // Lỗi đã được hiển thị qua axiosClient interceptor
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
-    fetchFeeConfigs();
-  }, [fetchFeeConfigs]);
+    let isMounted = true;
+    feeConfigsApi
+      .getFeeConfigs()
+      .then((data) => {
+        if (isMounted) setItems(data);
+      })
+      .catch(() => {
+        // Lỗi đã được hiển thị qua axiosClient interceptor
+      })
+      .finally(() => {
+        if (isMounted) setLoading(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [refreshTick]);
 
   const openCreateModal = () => {
     setEditingConfig(null);
     form.resetFields();
     form.setFieldsValue({
       unitPrice: 0,
-      isFixedMonthly: true,
+      calcType: 'FIXED',
     });
     setModalOpen(true);
   };
@@ -86,7 +112,8 @@ export function FeeConfigsPage() {
       name: record.name,
       unit: record.unit,
       unitPrice: Number(record.unitPrice),
-      isFixedMonthly: record.isFixedMonthly,
+      calcType:
+        record.calcType ?? (record.isFixedMonthly ? 'FIXED' : 'METER'),
     });
     setModalOpen(true);
   };
@@ -94,12 +121,14 @@ export function FeeConfigsPage() {
   const handleSubmit = async (values: FeeConfigFormValues) => {
     setSubmitting(true);
     try {
+      const isFixedMonthly = values.calcType !== 'METER';
       if (editingConfig) {
         const payload: UpdateFeeConfigPayload = {
           name: values.name.trim(),
           unit: values.unit.trim(),
           unitPrice: Number(values.unitPrice),
-          isFixedMonthly: values.isFixedMonthly,
+          calcType: values.calcType,
+          isFixedMonthly,
         };
         await feeConfigsApi.updateFeeConfig(editingConfig.id, payload);
         message.success('Cập nhật đơn giá thành công!');
@@ -109,14 +138,16 @@ export function FeeConfigsPage() {
           name: values.name.trim(),
           unit: values.unit.trim(),
           unitPrice: Number(values.unitPrice),
-          isFixedMonthly: values.isFixedMonthly,
+          calcType: values.calcType,
+          isFixedMonthly,
         };
         await feeConfigsApi.createFeeConfig(payload);
         message.success('Thêm danh mục đơn giá mới thành công!');
       }
       setModalOpen(false);
       form.resetFields();
-      await fetchFeeConfigs();
+      setLoading(true);
+      setRefreshTick((t) => t + 1);
     } catch {
       // Lỗi đã được hiển thị qua axiosClient interceptor
     } finally {
@@ -129,7 +160,7 @@ export function FeeConfigsPage() {
       title: 'Mã khoản thu',
       dataIndex: 'code',
       key: 'code',
-      width: 150,
+      width: 155,
       render: (code: string) => (
         <Tag color="blue" style={{ fontWeight: 700 }}>
           {code}
@@ -149,7 +180,11 @@ export function FeeConfigsPage() {
       width: 170,
       align: 'right',
       render: (price: number | string) => (
-        <Text strong className="tabular-nums" style={{ color: '#059669', fontSize: 14 }}>
+        <Text
+          strong
+          className="tabular-nums"
+          style={{ color: '#059669', fontSize: 14 }}
+        >
           {formatCurrency(Number(price))}
         </Text>
       ),
@@ -163,17 +198,16 @@ export function FeeConfigsPage() {
       render: (unit: string) => <Text type="secondary">{unit}</Text>,
     },
     {
-      title: 'Loại thu',
-      dataIndex: 'isFixedMonthly',
-      key: 'isFixedMonthly',
-      width: 210,
+      title: 'Cách tính phí',
+      key: 'calcType',
+      width: 240,
       align: 'center',
-      render: (isFixed: boolean) =>
-        isFixed ? (
-          <Tag color="purple">Cố định hàng tháng</Tag>
-        ) : (
-          <Tag color="cyan">Theo chỉ số đồng hồ</Tag>
-        ),
+      render: (_, record) => {
+        const resolvedType: FeeCalcType =
+          record.calcType ?? (record.isFixedMonthly ? 'FIXED' : 'METER');
+        const meta = CALC_TYPE_META[resolvedType] ?? CALC_TYPE_META.FIXED;
+        return <Tag color={meta.color}>{meta.label}</Tag>;
+      },
     },
     {
       title: 'Cập nhật lần cuối',
@@ -215,15 +249,15 @@ export function FeeConfigsPage() {
         type="info"
         showIcon
         icon={<InfoCircleOutlined />}
-        title="Bảng cấu hình đơn giá dịch vụ & tiện ích"
-        description="Mọi thay đổi đơn giá chỉ áp dụng cho các hóa đơn lập từ kỳ tính cước tiếp theo. Hóa đơn của các tháng trước đó vẫn bảo toàn đơn giá tại thời điểm xuất."
+        title="Bảng cấu hình đơn giá dịch vụ Chung cư BlueMoon"
+        description="Hệ thống hỗ trợ 3 hình thức tính phí: Theo diện tích m² (Phí quản lý, Phí dịch vụ), Theo chỉ số đồng hồ (Điện, Nước), và Cố định theo hộ/tháng (Gửi xe, Internet). Hóa đơn cũ giữ nguyên snapshot đơn giá tại thời điểm lập."
       />
 
       <Card
         title={
           <Space>
             <DollarOutlined style={{ color: '#1E3A8A' }} />
-            <span>Danh mục đơn giá khoản thu (FT-02)</span>
+            <span>Danh mục đơn giá khoản thu Chung cư</span>
           </Space>
         }
         extra={
@@ -244,7 +278,7 @@ export function FeeConfigsPage() {
           dataSource={items}
           loading={loading}
           pagination={false}
-          scroll={{ x: 860 }}
+          scroll={{ x: 920 }}
         />
       </Card>
 
@@ -262,12 +296,16 @@ export function FeeConfigsPage() {
         confirmLoading={submitting}
         destroyOnHidden
       >
-        <Space orientation="vertical" size={14} style={{ width: '100%', marginTop: 8 }}>
+        <Space
+          orientation="vertical"
+          size={14}
+          style={{ width: '100%', marginTop: 8 }}
+        >
           <Alert
             type="info"
             showIcon
             title="Lưu ý áp dụng đơn giá mới"
-            description="Đơn giá mới sẽ được áp dụng tự động cho các hóa đơn tạo từ kỳ tính cước tiếp theo. Toàn bộ hóa đơn của các tháng cũ vẫn giữ nguyên đơn giá tại thời điểm lập."
+            description="Đơn giá mới sẽ được áp dụng tự động cho các hóa đơn tạo từ kỳ tính cước tiếp theo."
           />
 
           <Form<FeeConfigFormValues>
@@ -287,7 +325,7 @@ export function FeeConfigsPage() {
                 >
                   <Input
                     disabled={Boolean(editingConfig)}
-                    placeholder="VD: DIEN, NUOC"
+                    placeholder="VD: PHI_QUAN_LY, DIEN"
                   />
                 </Form.Item>
               </Col>
@@ -299,7 +337,7 @@ export function FeeConfigsPage() {
                     { required: true, message: 'Vui lòng nhập tên khoản thu' },
                   ]}
                 >
-                  <Input placeholder="VD: Tiền điện sinh hoạt" />
+                  <Input placeholder="VD: Phí quản lý chung cư" />
                 </Form.Item>
               </Col>
             </Row>
@@ -323,7 +361,7 @@ export function FeeConfigsPage() {
                         : ''
                     }
                     parser={(value) => Number((value ?? '').replace(/,/g, ''))}
-                    placeholder="VD: 3,800"
+                    placeholder="VD: 7,000"
                   />
                 </Form.Item>
               </Col>
@@ -335,18 +373,32 @@ export function FeeConfigsPage() {
                     { required: true, message: 'Vui lòng nhập đơn vị tính' },
                   ]}
                 >
-                  <Input placeholder="VD: kWh, m³, phòng/tháng" />
+                  <Input placeholder="VD: m²/tháng, kWh, hộ/tháng" />
                 </Form.Item>
               </Col>
             </Row>
 
             <Form.Item
-              label="Tính phí cố định hàng tháng"
-              name="isFixedMonthly"
-              valuePropName="checked"
-              extra="Bật nếu khoản phí thu cố định mỗi tháng (Internet, Vệ sinh...). Tắt nếu tính theo chỉ số đồng hồ (Điện, Nước)."
+              label="Cách tính phí"
+              name="calcType"
+              rules={[{ required: true, message: 'Vui lòng chọn cách tính phí' }]}
             >
-              <Switch checkedChildren="Cố định" unCheckedChildren="Theo đồng hồ" />
+              <Select
+                options={[
+                  {
+                    value: 'PER_M2',
+                    label: 'Theo diện tích m² (Phí quản lý, Phí dịch vụ)',
+                  },
+                  {
+                    value: 'METER',
+                    label: 'Theo chỉ số đồng hồ (Điện, Nước)',
+                  },
+                  {
+                    value: 'FIXED',
+                    label: 'Cố định theo hộ/tháng (Gửi xe, Internet)',
+                  },
+                ]}
+              />
             </Form.Item>
           </Form>
         </Space>
