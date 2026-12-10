@@ -1,257 +1,156 @@
-# Hệ thống Quản lý Cư dân & Thu phí Chung cư BlueMoon (v2.0)
+# Hệ thống Quản lý Cư dân & Thu phí Chung cư BlueMoon (v3.0)
 
-Dự án xây dựng hệ thống quản lý vận hành toàn diện cho Ban Quản Trị (BQT) chung cư BlueMoon, phục vụ quản lý hồ sơ hộ gia đình (căn hộ), biến động nhân khẩu (thường trú, tạm trú, tạm vắng, chuyển đi), quản lý phương tiện gửi xe, lập các đợt thu phí (theo diện tích, phí gửi xe tự động, quỹ tự nguyện và thu hộ Điện/Nước/Internet), thu tiền tại quầy, import hóa đơn Excel, in biên lai và xuất bảng kê Excel.
+Hệ thống quản lý vận hành toàn diện cho **Khu chung cư BlueMoon 30 tầng**, phục vụ đồng thời **Ban Quản Trị (BQT)** trong công tác quản trị cư dân – tài chính và **Cư dân** qua Cổng thông tin trực tuyến (`/resident-portal`).
 
 ---
 
-## 1. Tổng quan & Kiến trúc hệ thống
+## 1. Công nghệ sử dụng
 
-Hệ thống được tổ chức theo mô hình **Monorepo 2 tầng tách biệt (Client–Server)**:
+| Tầng hệ thống | Công nghệ & Thư viện chính |
+| :--- | :--- |
+| **Backend (`backend-nestjs`)** | **NestJS 11** (`^11.0.1`), **TypeScript** (`^5.7.3`), **Prisma ORM 7** (`7.9.0` kèm `@prisma/adapter-mariadb`), **MySQL** (`mariadb` `^3.5.5`), **JWT Passport** (`@nestjs/jwt` `11.0.2`, `passport-jwt` `4.0.1`), **Swagger** (`@nestjs/swagger` `11.4.8`), **class-validator** (`0.15.1`), **class-transformer** (`0.5.1`), **bcrypt** (`6.0.0`), **ExcelJS** (`4.4.0`) |
+| **Frontend (`frontend`)** | **React 19** (`^19.3.1`), **TypeScript** (`~6.0.3`), **Vite 8** (`^8.3.4`), **Ant Design 6** (`6.7.3`, `@ant-design/icons` `6.3.4`), **React Router 7** (`7.18.7`), **Axios** (`1.22.0`), **Dayjs** (`1.11.23`), **Recharts** (`^3.11.3`), **html2canvas** (`^1.4.1`), **CSS3** (Responsive Grid & `@media print`) |
 
-- **Backend (`backend-nestjs`)**: RESTful API phát triển bằng **NestJS 11** + **TypeScript**, sử dụng **Prisma ORM 7** (`@prisma/adapter-mariadb`) kết nối **MySQL**, xác thực bằng **JWT Passport**, tài liệu hóa API tự động với **Swagger**, chuẩn hóa dữ liệu qua `ValidationPipe` (`class-validator`), `TransformInterceptor` và `AllExceptionsFilter`, xuất/nhập bảng kê Excel bằng **ExcelJS**.
-- **Frontend (`frontend`)**: Ứng dụng SPA phát triển bằng **React 19** + **TypeScript** + **Vite 8**, giao diện quản trị **Ant Design 6** (`@ant-design/icons`), điều hướng **React Router 7**, gọi API qua **Axios** (tự động gắn JWT và xử lý lỗi tập trung) và xử lý thời gian bằng **Dayjs**.
+---
 
-### Cấu trúc thư mục chính
+## 2. Các phân hệ tính năng chính
+
+1. **Căn hộ & Sơ đồ 30 tầng:** Trực quan hóa căn hộ từ tầng 1 đến tầng 30 theo trạng thái (*Trống*, *Chính chủ*, *Cho thuê*) kèm diện tích ($\text{m}^2$), xem nhanh thành viên và hóa đơn gần nhất của từng căn hộ.
+2. **Quản lý Hộ gia đình & Hồ sơ Cư dân:** Quản lý thông tin chủ hộ, quan hệ thành viên, hình thức cư trú (*Thường trú / Tạm trú*), liên kết hộ vào căn hộ trống và kiểm tra/xuất biểu mẫu khai báo tạm trú Excel.
+3. **Hóa đơn & Thu phí Chung cư:** Cấu hình linh hoạt đơn giá (`PER_M2`, `METER`, `FIXED`); tự động tính phí quản lý & dịch vụ theo diện tích $\text{m}^2$, gợi ý chỉ số điện/nước cũ từ kỳ trước, chốt công tơ hàng tháng; hỗ trợ xác nhận thu tiền, tải biên lai `.PNG` (`html2canvas`) và in PDF (`window.print()`).
+4. **Đóng góp & Quỹ tự nguyện:** Quản lý tách biệt hoàn toàn các đợt vận động quỹ phối hợp Tổ dân phố (*Quỹ Vì người nghèo*, *Quỹ Vì biển đảo Việt Nam*...); hỗ trợ ghi nhận ủng hộ theo hộ/từng thành viên (cho phép một hộ ủng hộ nhiều lần, không giới hạn mức tiền), nhập nhanh hàng loạt, xuất bảng kê công khai `.xlsx`/PDF khổ A4 và phiếu xác nhận `.PNG`.
+5. **Báo cáo, Phân quyền & Nhật ký:** Biểu đồ cột đôi doanh thu thực thu vs dự kiến 12 tháng (`Recharts`), theo dõi danh sách căn hộ nợ đọng quá hạn, xuất báo cáo Excel 2 sheet (*Theo căn hộ* & *Theo hộ gia đình*), phân quyền RBAC 3 vai trò (`ADMIN_BQT`, `STAFF_BQT`, `RESIDENT`) và ghi vết `AuditLog`.
+6. **Cổng thông tin Cư dân (`/resident-portal`):** Giao diện Responsive 2 cột trên Desktop và thu gọn thông minh trên Mobile giúp cư dân xem thông tin căn hộ & thành viên trong hộ, tra cứu hóa đơn theo kỳ, tải biên lai `.PNG`/PDF, sao chép nhanh thông tin chuyển khoản và theo dõi lịch sử đóng góp tự nguyện kèm phiếu xác nhận của gia đình.
+
+---
+
+## 3. Cấu trúc thư mục dự án
 
 ```text
-Project1/
-├── .cursorrules                        # Quy chuẩn phát triển toàn dự án
-├── README.md                           # Tài liệu hướng dẫn & báo cáo dự án (v2.0)
-├── backend-nestjs/                     # Tầng Backend API (NestJS + Prisma 7)
+bluemoon-apartment-management/
+├── .cursorrules                        # Quy chuẩn kiến trúc & phát triển dự án
+├── .gitignore                          # Quy tắc loại trừ node_modules, dist, .env, generated
+├── README.md                           # Tài liệu hệ thống phiên bản v3.0
+├── backend-nestjs/                     # Tầng RESTful API (NestJS 11 + Prisma 7 + MySQL)
+│   ├── .env.example                    # Mẫu biến môi trường cho Backend
+│   ├── prisma.config.ts                # Cấu hình Prisma 7 CLI & đường dẫn seed
 │   ├── prisma/
-│   │   ├── migrations/                 # Lịch sử migration MySQL (gồm upgrade_v2_vehicles_utilities)
-│   │   ├── schema.prisma               # Định nghĩa Enum & 6 Model dữ liệu
-│   │   └── seed.ts                     # Dữ liệu mẫu (2 user, 10 hộ, 25 nhân khẩu, 12 xe, 3 đợt thu)
-│   ├── prisma.config.ts                # Cấu hình Prisma 7 CLI & seed
-│   ├── scripts/
-│   │   ├── verify-api.ts               # Script kiểm thử tích hợp tự động luồng v1.0
-│   │   └── verify-v2.ts                # Script kiểm thử tích hợp tự động luồng v2.0 (10 bước)
+│   │   ├── migrations/                 # Lịch sử migration cơ sở dữ liệu MySQL
+│   │   ├── schema.prisma               # Định nghĩa Enum & 9 Model dữ liệu
+│   │   └── seed.ts                     # Nạp dữ liệu mẫu 60 căn hộ, 15 hộ, 35 cư dân, 30 hóa đơn & 2 quỹ
 │   └── src/
-│       ├── common/                     # Hạ tầng dùng chung (PaginationDto, TransformInterceptor, AllExceptionsFilter)
-│       ├── prisma/                     # PrismaModule & PrismaService (kết nối MySQL qua PrismaMariaDb)
+│       ├── common/                     # PaginationDto, TransformInterceptor, AllExceptionsFilter
+│       ├── prisma/                     # PrismaModule & PrismaService (PrismaMariaDb adapter)
 │       ├── modules/
+│       │   ├── apartments/             # Quản lý căn hộ & sơ đồ 30 tầng
+│       │   ├── audit-logs/             # Nhật ký thao tác hệ thống (ADMIN_BQT)
 │       │   ├── auth/                   # Đăng ký, đăng nhập JWT, hồ sơ & đổi mật khẩu
-│       │   ├── households/             # Quản lý hộ gia đình / căn hộ
-│       │   ├── residents/              # Quản lý nhân khẩu & biến động cư trú
-│       │   ├── vehicles/               # Quản lý phương tiện (XE_MAY / O_TO) & tính phí gửi xe tháng
-│       │   ├── campaigns/              # Lập đợt thu phí (diện tích, gửi xe tự động, thu hộ, tự nguyện)
-│       │   ├── collections/            # Thu tiền, thu gộp quỹ, sửa lẻ, import/export mẫu thu hộ & biên lai
-│       │   └── statistics/             # Thống kê Dashboard v2.0 & xuất bảng kê Excel 11 cột (.xlsx)
+│       │   ├── contributions/          # Đợt vận động quỹ, đóng góp lẻ/hàng loạt & xuất bảng công khai
+│       │   ├── fee-configs/            # Cấu hình danh mục đơn giá phí quản lý, dịch vụ, điện, nước
+│       │   ├── households/             # Quản lý hộ gia đình & gắn căn hộ
+│       │   ├── invoices/               # Lập hóa đơn tháng, chốt điện nước & thu tiền
+│       │   ├── reports/                # Báo cáo doanh thu, nợ đọng & xuất Excel 2 sheet
+│       │   ├── resident-portal/        # API riêng cho cư dân tra cứu căn hộ, hóa đơn & quỹ
+│       │   ├── residents/              # Hồ sơ cư dân & xuất tạm trú
+│       │   ├── statistics/             # Thống kê tổng quan Dashboard
+│       │   └── users/                  # Quản lý & gán tài khoản cư dân (ADMIN_BQT)
 │       ├── app.module.ts
 │       └── main.ts
-└── frontend/                           # Tầng Giao diện người dùng (React + TypeScript + Ant Design)
+└── frontend/                           # Tầng SPA (React 19 + TypeScript + Vite 8 + Ant Design 6)
+    ├── .env.development                # Biến môi trường dev (VITE_BACKEND_URL)
+    ├── .env.production                 # Biến môi trường production
+    ├── index.html
+    ├── package.json
     └── src/
-        ├── api/                        # axiosClient, householdsApi, residentsApi, vehiclesApi, campaignsApi, collectionsApi, statisticsApi
-        ├── components/                 # ProtectedRoute bảo vệ route nội bộ
+        ├── api/                        # axiosClient & các module gọi REST API
+        ├── components/                 # ProtectedRoute, ChangePasswordModal
         ├── context/                    # AuthContext quản lý phiên đăng nhập JWT
-        ├── layouts/                    # MainLayout (Sidebar xanh navy #0f294a, Header, Dropdown user)
-        ├── pages/                      # LoginPage, RegisterPage, DashboardPage, HouseholdsPage, ResidentsPage, VehiclesPage, CampaignsPage, CollectionsPage, ProfilePage
-        ├── types/                      # Khai báo TypeScript interface đồng bộ với DTO backend
-        ├── utils/                      # FEE_TYPE_META, formatCurrency, formatDate, formatDateTime
+        ├── layouts/                    # MainLayout (Sidebar BQT, Header tìm nhanh căn hộ)
+        ├── pages/                      # DashboardPage, ApartmentsPage, HouseholdsPage, ResidentsPage,
+        │                               # FeeConfigsPage, InvoicesPage, ContributionsPage, ReportsPage,
+        │                               # UsersPage, AuditLogsPage, ProfilePage, ResidentPortalPage, LoginPage, RegisterPage
+        ├── types/                      # Khai báo TypeScript interface đồng bộ DTO backend
+        ├── utils/                      # Hàm format tiền tệ VNĐ & ngày giờ
         ├── App.tsx
-        └── index.css                   # CSS nền & cấu hình @media print cho biên lai
+        └── index.css                   # CSS tổng cục & @media print cho biên lai / phiếu xác nhận
 ```
-
-### Sơ đồ quan hệ thực thể (ER Diagram — 6 bảng)
-
-```mermaid
-erDiagram
-    users {
-        INT id PK
-        VARCHAR username UK
-        VARCHAR passwordHash
-        VARCHAR fullName
-        VARCHAR phone
-        ENUM role "ADMIN_BQT | STAFF_BQT"
-        DATETIME createdAt
-    }
-
-    households {
-        INT id PK
-        VARCHAR apartmentCode UK
-        INT floor
-        DECIMAL areaM2 "DECIMAL(10,2)"
-        VARCHAR ownerName
-        VARCHAR phone
-        DATETIME createdAt
-    }
-
-    residents {
-        INT id PK
-        INT householdId FK
-        VARCHAR fullName
-        DATE dob
-        VARCHAR cccd UK "Nullable cho trẻ nhỏ"
-        VARCHAR gender
-        VARCHAR relationship
-        ENUM status "THUONG_TRU | TAM_TRU | TAM_VANG | CHUYEN_DI"
-        TEXT note "Nullable"
-        DATETIME updatedAt
-    }
-
-    vehicles {
-        INT id PK
-        INT household_id FK
-        ENUM vehicle_type "XE_MAY | O_TO"
-        VARCHAR license_plate UK
-        VARCHAR brand "Nullable"
-        BOOLEAN is_active "Default true"
-        DATETIME registered_at
-    }
-
-    fee_campaigns {
-        INT id PK
-        VARCHAR title
-        ENUM feeType "PHI_DICH_VU | PHI_QUAN_LY | QUY_TU_NGUYEN | PHI_GUI_XE | TIEN_DIEN | TIEN_NUOC | TIEN_INTERNET"
-        DECIMAL unitPrice "DECIMAL(12,2)"
-        BOOLEAN isMandatory
-        DATETIME startDate
-        DATETIME dueDate
-        INT createdById FK
-        DATETIME createdAt
-    }
-
-    fee_records {
-        INT id PK
-        INT householdId FK
-        INT campaignId FK
-        DECIMAL amountDue "DECIMAL(12,2)"
-        DECIMAL amountPaid "DECIMAL(12,2)"
-        ENUM status "CHUA_DONG | DA_DONG"
-        DATETIME paidAt "Nullable"
-        INT collectorId FK "Nullable"
-        TEXT note "Nullable - Diễn giải xe / chỉ số"
-    }
-
-    users ||--o{ fee_campaigns : "createdBy (tạo đợt thu)"
-    users ||--o{ fee_records : "collector (thu tiền)"
-    households ||--o{ residents : "chứa (onDelete Restrict)"
-    households ||--o{ vehicles : "sở hữu (onDelete Cascade)"
-    households ||--o{ fee_records : "phải đóng"
-    fee_campaigns ||--o{ fee_records : "gồm (onDelete Cascade)"
-```
-
-#### Vai trò từng bảng trong MySQL
-| Bảng | Model Prisma | Vai trò chính |
-| --- | --- | --- |
-| `users` | `User` | Lưu tài khoản cán bộ Ban quản trị (`ADMIN_BQT`, `STAFF_BQT`) phục vụ đăng nhập, phân công tạo đợt thu và ghi nhận người thu tiền. |
-| `households` | `Household` | Quản lý thông tin căn hộ (mã căn duy nhất, tầng, diện tích `m²`, chủ hộ, SĐT); làm gốc tính phí theo diện tích và liên kết nhân khẩu/xe. |
-| `residents` | `Resident` | Quản lý nhân khẩu gắn với từng hộ (`onDelete: Restrict` để tránh xóa nhầm hộ còn người ở), lưu ngày sinh, CCCD, quan hệ và trạng thái cư trú. |
-| `vehicles` | `Vehicle` | Quản lý phương tiện đăng ký của từng hộ (`XE_MAY` 70.000đ/tháng, `O_TO` 1.200.000đ/tháng, biển số duy nhất, trạng thái `is_active` đang gửi/ngừng gửi). |
-| `fee_campaigns` | `FeeCampaign` | Lưu các đợt thu phí hàng tháng (theo diện tích, phí gửi xe tự động, thu hộ Điện/Nước/Internet) hoặc các đợt vận động quỹ tự nguyện. |
-| `fee_records` | `FeeRecord` | Bảng công nợ & lịch sử thu chi tiết cho từng cặp `(householdId, campaignId)` duy nhất, kèm cột `note` lưu diễn giải số lượng xe hoặc chỉ số điện/nước. |
 
 ---
 
-## 2. Hướng dẫn cài đặt & Khởi chạy từng bước
+## 4. Hướng dẫn cài đặt & Khởi chạy từng bước
 
 ### Yêu cầu môi trường
-- **Node.js**: phiên bản `>= 18` (khuyến nghị `20.x` hoặc `22.x`).
-- **MySQL Server**: đang chạy trên cổng mặc định `3306`.
-
----
+- **Node.js** `>= 20 LTS` (khuyến nghị `20.x` hoặc `22.x`) và `npm`
+- **MySQL Server** `>= 8.0` (đã khởi tạo schema trống, ví dụ `bluemoon_db`)
 
 ### Bước 1 — Cài đặt & Khởi chạy Backend (`backend-nestjs`)
 
-1. Di chuyển vào thư mục `backend-nestjs` và cài đặt thư viện:
-   ```bash
-   cd backend-nestjs
-   npm install
-   ```
+```bash
+cd backend-nestjs
+npm install
+```
 
-2. Tạo/kiểm tra file `.env` tại `backend-nestjs/.env`:
-   ```env
-   DATABASE_URL="mysql://root:123456@localhost:3306/prj1_database_v2"
-   JWT_SECRET="bluemoon-secret-key-2026"
-   JWT_EXPIRES_IN="7d"
-   PORT=3000
-   ```
+Tạo file `.env` từ mẫu `.env.example` và cập nhật chuỗi kết nối MySQL cùng `JWT_SECRET` phù hợp:
 
-3. Sinh Prisma Client, đồng bộ migration và nạp dữ liệu mẫu (thực hiện **đúng thứ tự** sau cho Prisma 7):
-   ```bash
-   npx prisma generate
-   npx prisma migrate dev
-   npx prisma db seed
-   ```
-   > Lưu ý: Lệnh `npx prisma db seed` chạy qua cấu hình `migrations.seed` trong `prisma.config.ts` (`npx ts-node prisma/seed.ts`) bằng `upsert`, có thể chạy lại nhiều lần mà không gây trùng dữ liệu.
+```bash
+# Windows PowerShell
+Copy-Item .env.example .env
 
-4. Khởi chạy Backend ở chế độ phát triển:
-   ```bash
-   npm run start:dev
-   ```
-   - API Endpoint gốc: `http://localhost:3000/api`
-   - Tài liệu Swagger UI: `http://localhost:3000/api/docs`
+# macOS / Linux
+cp .env.example .env
+```
 
-5. Chạy bộ script kiểm thử tích hợp tự động (khi Backend đang chạy ở cổng `3000`):
-   ```bash
-   # Kiểm thử các luồng nền tảng v1.0
-   npx ts-node scripts/verify-api.ts
+Nội dung `.env` tham khảo:
 
-   # Kiểm thử toàn diện các luồng v2.0 (Vehicles, Phí gửi xe, Thu hộ & Import Excel, Overview v2.0)
-   npx ts-node scripts/verify-v2.ts
-   ```
+```env
+DATABASE_URL="mysql://USER:PASSWORD@localhost:3306/bluemoon_db"
+JWT_SECRET="change-this-to-a-strong-random-secret"
+PORT=3000
+```
 
----
+Sinh Prisma Client, áp dụng toàn bộ migration và nạp dữ liệu mẫu:
+
+```bash
+npx prisma generate
+npx prisma migrate deploy
+npx prisma db seed
+```
+
+Khởi chạy Backend ở chế độ phát triển:
+
+```bash
+npm run start:dev
+```
+
+- API Endpoint gốc: `http://localhost:3000/api`
+- Tài liệu Swagger UI: `http://localhost:3000/api/docs`
 
 ### Bước 2 — Cài đặt & Khởi chạy Frontend (`frontend`)
 
-1. Mở terminal mới, di chuyển vào thư mục `frontend` và cài đặt thư viện:
-   ```bash
-   cd frontend
-   npm install
-   ```
+Mở một cửa sổ terminal mới tại thư mục gốc:
 
-2. Khởi chạy giao diện phát triển với Vite:
-   ```bash
-   npm run dev
-   ```
-   - Truy cập ứng dụng tại: `http://localhost:5173`
+```bash
+cd frontend
+npm install
+npm run dev
+```
 
----
+- Ứng dụng Web truy cập tại: `http://localhost:5173`
+- Kiểm tra đóng gói production (`tsc -b && vite build`):
 
-## 3. Kịch bản Demo Các Luồng Nghiệp vụ Chính (v2.0)
-
-Sau khi chạy `npx prisma db seed`, hệ thống có sẵn 2 tài khoản Ban quản trị (mật khẩu đều là `123456`):
-- **Trưởng Ban quản trị (`ADMIN_BQT`)**: `admin` / `123456`
-- **Cán bộ thu phí (`STAFF_BQT`)**: `thungan` / `123456`
-
-### Luồng 1 — Đăng nhập, Dashboard tổng quan v2.0 & Quản lý tài khoản BQT
-1. Truy cập `http://localhost:5173/login`, bấm nút **Điền nhanh** (`admin` / `123456`) và đăng nhập.
-2. Quan sát màn hình **Tổng quan & Thống kê (`/dashboard`)**:
-   - Hàng KPI dân cư & tài chính v1.0: Tổng số căn hộ (`10 hộ`), Tổng số nhân khẩu (`25 người` kèm Thường trú / Tạm trú / Tạm vắng), Đã thu & Còn nợ phí bắt buộc, Quỹ đóng góp tự nguyện.
-   - Hàng KPI v2.0: Doanh thu **Phí gửi xe đã thu**, **Thu hộ Điện / Nước / Internet**, và tổng **Phương tiện đang gửi** (`12 xe` — `8 xe máy · 4 ô tô`).
-   - Bảng tiến độ 5 đợt thu gần nhất kèm thanh phần trăm hoàn thành và bảng tổng hợp các quỹ tự nguyện.
-3. Bấm vào tên cán bộ ở góc phải Header -> **Hồ sơ cá nhân** (`/profile`) để thử cập nhật họ tên/SĐT (Header cập nhật ngay lập tức) hoặc đổi mật khẩu.
-
-### Luồng 2 — Quản lý Hộ gia đình, Nhân khẩu & Phương tiện
-1. **Quản lý Hộ gia đình (`/households`)**:
-   - Tìm kiếm theo mã căn (`PH3001`) hoặc lọc theo tầng (`Tầng 1`–`Tầng 30`).
-   - Bấm **Chi tiết** trên một căn hộ để mở Drawer gồm 3 tab: **Thành viên trong hộ**, **Lịch sử nộp phí**, và **Phương tiện đăng ký** (hiển thị danh sách xe và tổng phí gửi xe hàng tháng của hộ đó).
-   - Thử bấm **Xóa** hộ đang có nhân khẩu/công nợ để kiểm chứng luật chặn xóa bảo vệ dữ liệu.
-2. **Quản lý Nhân khẩu (`/residents`)**:
-   - Lọc kết hợp theo trạng thái (`Thường trú`, `Tạm trú`, `Tạm vắng`, `Chuyển đi`), tầng hoặc từ khóa; bấm **Biến động** để khai báo tạm trú/tạm vắng/chuyển đi.
-3. **Quản lý Phương tiện (`/vehicles`)**:
-   - Quan sát 3 thẻ thống kê (Tổng xe máy `70.000đ/tháng`, Tổng ô tô `1.200.000đ/tháng`, Dự thu phí gửi xe hàng tháng).
-   - Bấm **+ Đăng ký xe mới** (nhập biển số sẽ tự chuẩn hóa viết hoa, kiểm tra trùng lặp), hoặc bấm **Sửa** để bật/tắt công tắc `Đang gửi / Đã ngừng` (`isActive`).
-
-### Luồng 3 — Lập đợt thu phí (Diện tích, Gửi xe tự động, Thu hộ & Quỹ tự nguyện)
-1. Vào **Quản lý Khoản thu (`/campaigns`)**, bấm **+ Tạo đợt thu mới**:
-   - **Phí quản lý / Phí dịch vụ (`PHI_QUAN_LY`, `PHI_DICH_VU`)**: Nhập đơn giá/m², hệ thống tự động tính `Math.round(areaM2 * unitPrice)` cho toàn bộ hộ.
-   - **Phí gửi xe tháng (`PHI_GUI_XE`)**: Hệ thống tự động tổng hợp xe đang hoạt động (`isActive = true`) của từng hộ, chỉ tạo phiếu thu cho hộ có >= 1 xe với `amountDue = (xeMay * 70.000) + (oTo * 1.200.000)` và tự sinh `note` diễn giải chi tiết.
-   - **Thu hộ Điện / Nước / Internet (`TIEN_DIEN`, `TIEN_NUOC`, `TIEN_INTERNET`)**: Sinh sẵn phiếu thu (= `0đ`) cho các hộ để chờ cập nhật hóa đơn.
-   - **Quỹ tự nguyện (`QUY_TU_NGUYEN`)**: Ẩn ô đơn giá, mở danh sách đóng góp tùy tâm cho các hộ.
-
-### Luồng 4 — Thu phí tại quầy, Import/Export Thu hộ, In biên lai & Xuất Excel
-1. Từ **Quản lý Khoản thu**, bấm **Thu phí** để mở `/collections?campaignId=...`:
-   - **Với đợt thu hộ (`TIEN_DIEN`, `TIEN_NUOC`, `TIEN_INTERNET`)**: Dùng thanh công cụ **Tải file Excel mẫu** (`mau-thu-ho.xlsx`), điền số tiền & ghi chú chỉ số rồi bấm **Import hóa đơn Excel** để cập nhật hàng loạt; hoặc bấm biểu tượng bút chì ở cột **Phải đóng** để sửa trực tiếp mức thu từng căn hộ chưa đóng.
-   - **Thu lẻ & Thu gộp**: Thu tiền khoản bắt buộc (khóa đúng bằng `amountDue`), đóng góp cộng dồn quỹ tự nguyện hoặc bấm **Thu gộp nhiều quỹ tự nguyện** (`POST /api/records/pay-batch`).
-   - **Xem & In biên lai**: Bấm **Phiếu thu** ở khoản đã đóng để xem biên lai đầy đủ mã phiếu, số tiền, diễn giải và bấm **In phiếu thu** (`window.print()`).
-   - **Xuất bảng kê tổng hợp**: Tại `/campaigns`, bấm **Xuất Excel** để tải file `bang-ke-thu-phi-<id>.xlsx` gồm 11 cột (đầy đủ cột **Diễn giải / Ghi chú** và dòng **TỔNG CỘNG**).
+```bash
+npm run build
+```
 
 ---
 
-## 4. Định hướng Mở rộng Tiếp theo (v3.0)
+## 5. Bảng tài khoản kiểm thử
 
-Trên nền tảng hoàn chỉnh của phiên bản v2.0, hệ thống có thể tiếp tục phát triển ở v3.0:
-1. **Thanh toán trực tuyến & Đối soát QR (VietQR)**: Tự động tạo mã QR thanh toán theo từng `FeeRecord` và cập nhật trạng thái `DA_DONG` qua webhook ngân hàng.
-2. **Cổng thông tin Cư dân & Thông báo tự động**: Cư dân đăng nhập xem công nợ, lịch sử biên lai và nhận thông báo nhắc hạn nộp phí qua Email/Zalo OA.
+Dữ liệu mẫu sau khi chạy `npx prisma db seed` (đối chiếu từ `backend-nestjs/prisma/seed.ts`):
+
+| Vai trò (`Role`) | Tên đăng nhập (`username`) | Mật khẩu (`password`) | Phạm vi truy cập |
+| :--- | :--- | :--- | :--- |
+| `ADMIN_BQT` (Trưởng BQT) | `admin` | `Admin@123` | Toàn quyền quản trị, xóa dữ liệu, quản lý tài khoản (`/users`) và nhật ký thao tác (`/audit-logs`) |
+| `STAFF_BQT` (Nhân viên BQT) | `staff` | `123456` | Quản lý căn hộ, hộ gia đình, cư dân, lập/thu hóa đơn, ghi nhận đóng góp tự nguyện & báo cáo |
+| `RESIDENT` (Cư dân `P0101` / `HH-0101`) | `resident1` | `Resident@123` | Cổng thông tin Cư dân (`/resident-portal`): xem căn hộ, hóa đơn, biên lai & đóng góp tự nguyện |
+| `RESIDENT` (Cư dân `P0102` / `HH-0102`) | `resident2` | `Resident@123` | Cổng thông tin Cư dân (`/resident-portal`) cho hộ thuê `HH-0102` |
