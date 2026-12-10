@@ -67,6 +67,14 @@ body {
     0 12px 24px rgba(15, 23, 42, 0.05) !important;
 }
 
+@media (min-width: 992px) {
+  .resident-sticky-col {
+    position: sticky;
+    top: 24px;
+    align-self: flex-start;
+  }
+}
+
 @media print {
   @page {
     size: A4 portrait;
@@ -94,13 +102,19 @@ body {
   #contribution-report-print-area,
   #contribution-report-print-area *,
   #contribution-cert-print-area,
-  #contribution-cert-print-area * {
+  #contribution-cert-print-area *,
+  #resident-receipt-print-area,
+  #resident-receipt-print-area *,
+  #resident-cert-print-area,
+  #resident-cert-print-area * {
     visibility: visible !important;
   }
 
   #receipt-print-area,
   #contribution-report-print-area,
-  #contribution-cert-print-area {
+  #contribution-cert-print-area,
+  #resident-receipt-print-area,
+  #resident-cert-print-area {
     position: fixed !important;
     left: 0 !important;
     top: 0 !important;
