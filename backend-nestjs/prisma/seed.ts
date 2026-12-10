@@ -3,6 +3,7 @@ import { PrismaMariaDb } from '@prisma/adapter-mariadb';
 import * as bcrypt from 'bcrypt';
 import {
   ApartmentStatus,
+  CampaignStatus,
   HouseholdType,
   InvoiceStatus,
   PaymentMethod,
@@ -849,7 +850,15 @@ async function main() {
 
   const residentByCccd = new Map<
     string,
-    { id: number; fullName: string; phone: string | null }
+    {
+      id: number;
+      fullName: string;
+      phone: string | null;
+      relationship: string;
+      householdId: number;
+      householdCode: string;
+      apartmentCode: string;
+    }
   >();
 
   for (const r of residentsSpec) {
@@ -893,6 +902,10 @@ async function main() {
       id: saved.id,
       fullName: saved.fullName,
       phone: saved.phone,
+      relationship: saved.relationship,
+      householdId: hh.id,
+      householdCode: hh.householdCode,
+      apartmentCode: hh.apartmentCode,
     });
   }
 
@@ -1101,8 +1114,191 @@ async function main() {
     });
   }
 
+  // 8. 2 đợt Đóng góp & Quỹ tự nguyện + 10 lượt ủng hộ mẫu
+  const campaignsSpec = [
+    {
+      code: 'QUY-VI-NGUOI-NGHEO-2026',
+      title: 'Ủng hộ Quỹ Vì người nghèo năm 2026',
+      organizer: 'BQT phối hợp Tổ dân phố & UBND Phường',
+      description:
+        'Vận động các hộ gia đình và cư dân chung cư BlueMoon chung tay hỗ trợ các gia đình có hoàn cảnh khó khăn trên địa bàn phường năm 2026.',
+      suggestedAmount: 200000,
+      startDate: new Date('2026-10-01'),
+      endDate: new Date('2026-12-31'),
+      status: CampaignStatus.DANG_MO,
+    },
+    {
+      code: 'QUY-BIEN-DAO-2026',
+      title: 'Quỹ Vì biển đảo Việt Nam 2026',
+      organizer: 'Ủy ban MTTQ Phường & BQT Chung cư BlueMoon',
+      description:
+        'Đợt quyên góp tự nguyện hướng về chiến sĩ và nhân dân vùng biển đảo Tổ quốc năm 2026.',
+      suggestedAmount: 300000,
+      startDate: new Date('2026-06-01'),
+      endDate: new Date('2026-08-31'),
+      status: CampaignStatus.DA_DONG,
+    },
+  ];
+
+  const campaignMap = new Map<string, { id: number; code: string }>();
+  for (const camp of campaignsSpec) {
+    const savedCampaign = await prisma.contributionCampaign.upsert({
+      where: { code: camp.code },
+      update: {
+        title: camp.title,
+        organizer: camp.organizer,
+        description: camp.description,
+        suggestedAmount: camp.suggestedAmount,
+        startDate: camp.startDate,
+        endDate: camp.endDate,
+        status: camp.status,
+      },
+      create: camp,
+    });
+    campaignMap.set(savedCampaign.code, {
+      id: savedCampaign.id,
+      code: savedCampaign.code,
+    });
+  }
+
+  // 10 lượt đóng góp mẫu (gồm cả Chủ hộ và thành viên khác trong hộ; HH-0101 ủng hộ 2 lần)
+  const contributionsSpec: Array<{
+    campaignCode: string;
+    residentCccd: string;
+    amount: number;
+    paymentMethod: PaymentMethod;
+    contributedAt: string;
+    note: string | null;
+  }> = [
+    {
+      campaignCode: 'QUY-VI-NGUOI-NGHEO-2026',
+      residentCccd: '001085001101', // Nguyễn Văn Hùng (Chủ hộ HH-0101 / P0101) - Lần 1
+      amount: 500000,
+      paymentMethod: PaymentMethod.CHUYEN_KHOAN,
+      contributedAt: '2026-10-05T09:15:00Z',
+      note: 'Ủng hộ đợt 1 đại diện hộ gia đình',
+    },
+    {
+      campaignCode: 'QUY-VI-NGUOI-NGHEO-2026',
+      residentCccd: '001187001102', // Phạm Thị Lan Hương (Vợ/Chồng HH-0101 / P0101) - Lần 2 cùng hộ
+      amount: 300000,
+      paymentMethod: PaymentMethod.TIEN_MAT,
+      contributedAt: '2026-10-18T15:30:00Z',
+      note: 'Ủng hộ thêm lần 2 cùng hộ HH-0101',
+    },
+    {
+      campaignCode: 'QUY-VI-NGUOI-NGHEO-2026',
+      residentCccd: '001185002202', // Nguyễn Thị Kim Dung (Vợ/Chồng HH-0201 / P0201)
+      amount: 200000,
+      paymentMethod: PaymentMethod.CHUYEN_KHOAN,
+      contributedAt: '2026-10-08T10:00:00Z',
+      note: 'Ủng hộ Quỹ Vì người nghèo',
+    },
+    {
+      campaignCode: 'QUY-VI-NGUOI-NGHEO-2026',
+      residentCccd: '001090003302', // Phạm Minh Đức (Chủ hộ HH-0302 / P0302)
+      amount: 200000,
+      paymentMethod: PaymentMethod.TIEN_MAT,
+      contributedAt: '2026-10-12T17:20:00Z',
+      note: null,
+    },
+    {
+      campaignCode: 'QUY-VI-NGUOI-NGHEO-2026',
+      residentCccd: '001060010002', // Bùi Văn Hải (Bố/Mẹ HH-1001 / P1001)
+      amount: 500000,
+      paymentMethod: PaymentMethod.TIEN_MAT,
+      contributedAt: '2026-10-21T08:45:00Z',
+      note: 'Đóng góp trực tiếp tại văn phòng BQT',
+    },
+    {
+      campaignCode: 'QUY-VI-NGUOI-NGHEO-2026',
+      residentCccd: '001076030001', // Vương Đình Long (Chủ hộ HH-3001 / P3001)
+      amount: 1000000,
+      paymentMethod: PaymentMethod.CHUYEN_KHOAN,
+      contributedAt: '2026-11-02T14:10:00Z',
+      note: 'Ủng hộ quỹ phường 2026',
+    },
+    {
+      campaignCode: 'QUY-BIEN-DAO-2026',
+      residentCccd: '001079007702', // Đặng Quốc Bảo (Chủ hộ HH-0702 / P0702)
+      amount: 500000,
+      paymentMethod: PaymentMethod.CHUYEN_KHOAN,
+      contributedAt: '2026-06-10T09:00:00Z',
+      note: 'Hưởng ứng phong trào biển đảo',
+    },
+    {
+      campaignCode: 'QUY-BIEN-DAO-2026',
+      residentCccd: '001189015002', // Trần Thu Trang (Vợ/Chồng HH-1501 / P1501)
+      amount: 300000,
+      paymentMethod: PaymentMethod.CHUYEN_KHOAN,
+      contributedAt: '2026-06-15T11:25:00Z',
+      note: null,
+    },
+    {
+      campaignCode: 'QUY-BIEN-DAO-2026',
+      residentCccd: '001205018003', // Lê Minh Hiếu (Con HH-1802 / P1802)
+      amount: 200000,
+      paymentMethod: PaymentMethod.TIEN_MAT,
+      contributedAt: '2026-07-01T16:40:00Z',
+      note: 'Thành viên trẻ đóng góp ủng hộ',
+    },
+    {
+      campaignCode: 'QUY-BIEN-DAO-2026',
+      residentCccd: '001083025001', // Nguyễn Quang Huy (Chủ hộ HH-2501 / P2501)
+      amount: 500000,
+      paymentMethod: PaymentMethod.CHUYEN_KHOAN,
+      contributedAt: '2026-07-18T10:30:00Z',
+      note: 'Ủng hộ Quỹ Vì biển đảo Việt Nam',
+    },
+  ];
+
+  for (const item of contributionsSpec) {
+    const campaign = campaignMap.get(item.campaignCode);
+    const resident = residentByCccd.get(item.residentCccd);
+    if (!campaign || !resident) continue;
+
+    const contributedDate = new Date(item.contributedAt);
+    const existingRecord = await prisma.contributionRecord.findFirst({
+      where: {
+        campaignId: campaign.id,
+        residentId: resident.id,
+        contributedAt: contributedDate,
+      },
+      select: { id: true },
+    });
+
+    await prisma.contributionRecord.upsert({
+      where: { id: existingRecord?.id ?? 0 },
+      update: {
+        householdId: resident.householdId,
+        residentId: resident.id,
+        apartmentCode: resident.apartmentCode,
+        householdCode: resident.householdCode,
+        contributorName: resident.fullName,
+        relationship: resident.relationship,
+        amount: item.amount,
+        paymentMethod: item.paymentMethod,
+        contributedAt: contributedDate,
+        note: item.note,
+      },
+      create: {
+        campaignId: campaign.id,
+        householdId: resident.householdId,
+        residentId: resident.id,
+        apartmentCode: resident.apartmentCode,
+        householdCode: resident.householdCode,
+        contributorName: resident.fullName,
+        relationship: resident.relationship,
+        amount: item.amount,
+        paymentMethod: item.paymentMethod,
+        contributedAt: contributedDate,
+        note: item.note,
+      },
+    });
+  }
+
   console.log(
-    '✅ Seed dữ liệu mẫu Khu chung cư BlueMoon 30 tầng hoàn tất (60 căn hộ, 15 hộ gia đình, 35 cư dân, 30 hóa đơn)!',
+    '✅ Seed dữ liệu mẫu Khu chung cư BlueMoon 30 tầng hoàn tất (60 căn hộ, 15 hộ gia đình, 35 cư dân, 30 hóa đơn, 2 quỹ tự nguyện & 10 lượt ủng hộ)!',
   );
 }
 

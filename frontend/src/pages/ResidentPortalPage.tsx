@@ -7,6 +7,7 @@ import {
   EnvironmentOutlined,
   ExclamationCircleOutlined,
   FileTextOutlined,
+  HeartOutlined,
   HomeOutlined,
   LockOutlined,
   LogoutOutlined,
@@ -22,6 +23,7 @@ import {
   Divider,
   Drawer,
   Empty,
+  Segmented,
   Select,
   Space,
   Spin,
@@ -39,6 +41,7 @@ import type {
   PaymentMethod,
   ResidenceType,
   ResidentPortalApartmentResponse,
+  ResidentPortalContributionsResponse,
   ResidentPortalInvoiceItem,
 } from '../types/api';
 import { formatCurrency, formatDate, formatDateTime } from '../utils/format';
@@ -89,16 +92,25 @@ export function ResidentPortalPage() {
   // Modal đổi mật khẩu
   const [changePwdOpen, setChangePwdOpen] = useState(false);
 
+  // Tab chuyển đổi trên giao diện di động (Hóa đơn vs Đóng góp tự nguyện)
+  const [activePortalTab, setActivePortalTab] = useState<
+    'INVOICES' | 'CONTRIBUTIONS'
+  >('INVOICES');
+  const [contributionsData, setContributionsData] =
+    useState<ResidentPortalContributionsResponse | null>(null);
+
   const loadInitialData = useCallback(async () => {
     setInitialLoading(true);
     try {
-      const [apartmentRes, invoicesRes] = await Promise.all([
+      const [apartmentRes, invoicesRes, contributionsRes] = await Promise.all([
         residentPortalApi.getMyApartment(),
         residentPortalApi.getMyInvoices(),
+        residentPortalApi.getMyContributions(),
       ]);
       setApartmentData(apartmentRes);
       setLatestInvoice(invoicesRes.items[0] ?? null);
       setHistoryInvoices(invoicesRes.items);
+      setContributionsData(contributionsRes);
 
       const years = Array.from(
         new Set(invoicesRes.items.map((item) => item.year)),
@@ -589,12 +601,39 @@ export function ResidentPortalPage() {
               )}
             </div>
 
-            {/* 2. Thẻ Hóa đơn kỳ mới nhất */}
-            {apartmentData?.linked && (
-              <Card
-                style={{ borderRadius: 16 }}
-                styles={{ body: { padding: 16 } }}
-              >
+            {/* Thanh chuyển Tab Mobile-First: Hóa đơn vs Đóng góp tự nguyện */}
+            <Segmented<'INVOICES' | 'CONTRIBUTIONS'>
+              block
+              size="large"
+              value={activePortalTab}
+              onChange={(val) => setActivePortalTab(val)}
+              options={[
+                {
+                  value: 'INVOICES',
+                  icon: <FileTextOutlined />,
+                  label: 'Hóa đơn & Điện nước',
+                },
+                {
+                  value: 'CONTRIBUTIONS',
+                  icon: <HeartOutlined />,
+                  label: 'Đóng góp tự nguyện',
+                },
+              ]}
+              style={{
+                padding: 4,
+                borderRadius: 12,
+                backgroundColor: '#E2E8F0',
+              }}
+            />
+
+            {/* TAB 1: HÓA ĐƠN & ĐIỆN NƯỚC */}
+            {activePortalTab === 'INVOICES' && apartmentData?.linked && (
+              <>
+                {/* 2. Thẻ Hóa đơn kỳ mới nhất */}
+                <Card
+                  style={{ borderRadius: 16 }}
+                  styles={{ body: { padding: 16 } }}
+                >
                 <div
                   style={{
                     display: 'flex',
@@ -707,10 +746,8 @@ export function ResidentPortalPage() {
                   </Space>
                 )}
               </Card>
-            )}
 
-            {/* 3. Lịch sử thanh toán theo tháng */}
-            {apartmentData?.linked && (
+              {/* 3. Lịch sử thanh toán theo tháng */}
               <Card
                 style={{ borderRadius: 16 }}
                 styles={{ body: { padding: 16 } }}
@@ -869,6 +906,422 @@ export function ResidentPortalPage() {
                   </Space>
                 )}
               </Card>
+              </>
+            )}
+
+            {/* TAB 2: ĐÓNG GÓP & QUỸ TỰ NGUYỆN */}
+            {activePortalTab === 'CONTRIBUTIONS' && (
+              <Space orientation="vertical" size={14} style={{ width: '100%' }}>
+                {/* Các đợt quỹ tự nguyện của chung cư đang mở */}
+                <Card
+                  style={{ borderRadius: 16 }}
+                  styles={{ body: { padding: 16 } }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      marginBottom: 12,
+                    }}
+                  >
+                    <Space size={6}>
+                      <HeartOutlined style={{ color: '#059669' }} />
+                      <Text strong style={{ fontSize: 15, color: '#0F172A' }}>
+                        Các đợt quỹ chung cư đang mở
+                      </Text>
+                    </Space>
+                    <Tag color="green" style={{ marginInlineEnd: 0 }}>
+                      Tự nguyện
+                    </Tag>
+                  </div>
+
+                  {(() => {
+                    const openCampaigns = (
+                      contributionsData?.campaigns ?? []
+                    ).filter((c) => c.status === 'DANG_MO');
+                    const closedCampaigns = (
+                      contributionsData?.campaigns ?? []
+                    ).filter((c) => c.status === 'DA_DONG');
+
+                    return (
+                      <Space
+                        orientation="vertical"
+                        size={12}
+                        style={{ width: '100%' }}
+                      >
+                        {openCampaigns.length === 0 ? (
+                          <Empty
+                            image={Empty.PRESENTED_IMAGE_SIMPLE}
+                            description="Hiện chưa có đợt quyên góp tự nguyện nào đang mở"
+                          />
+                        ) : (
+                          openCampaigns.map((camp) => (
+                            <div
+                              key={camp.id}
+                              style={{
+                                padding: '14px 14px',
+                                borderRadius: 14,
+                                backgroundColor: '#F8FAFC',
+                                border: '1px solid #CBD5E1',
+                              }}
+                            >
+                              <div
+                                style={{
+                                  display: 'flex',
+                                  justifyContent: 'space-between',
+                                  alignItems: 'flex-start',
+                                  gap: 8,
+                                  marginBottom: 4,
+                                }}
+                              >
+                                <Text
+                                  strong
+                                  style={{ fontSize: 14, color: '#0F172A' }}
+                                >
+                                  {camp.title}
+                                </Text>
+                                <Tag
+                                  variant="filled"
+                                  style={{
+                                    backgroundColor: '#ECFDF5',
+                                    color: '#047857',
+                                    fontWeight: 600,
+                                    marginInlineEnd: 0,
+                                    flexShrink: 0,
+                                  }}
+                                >
+                                  Đang mở
+                                </Tag>
+                              </div>
+
+                              <Text
+                                type="secondary"
+                                style={{ fontSize: 12, display: 'block' }}
+                              >
+                                {camp.organizer}
+                              </Text>
+                              <Text
+                                type="secondary"
+                                className="tabular-nums"
+                                style={{
+                                  fontSize: 11,
+                                  display: 'block',
+                                  marginTop: 2,
+                                }}
+                              >
+                                <CalendarOutlined /> {formatDate(camp.startDate)}
+                                {camp.endDate
+                                  ? ` – ${formatDate(camp.endDate)}`
+                                  : ''}
+                              </Text>
+
+                              {camp.description && (
+                                <Text
+                                  style={{
+                                    fontSize: 12,
+                                    color: '#475569',
+                                    display: 'block',
+                                    marginTop: 6,
+                                  }}
+                                >
+                                  {camp.description}
+                                </Text>
+                              )}
+
+                              <div
+                                style={{
+                                  marginTop: 10,
+                                  padding: '10px 12px',
+                                  borderRadius: 10,
+                                  backgroundColor: '#ECFDF5',
+                                  border: '1px solid #A7F3D0',
+                                }}
+                              >
+                                <div
+                                  style={{
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    alignItems: 'center',
+                                    gap: 8,
+                                  }}
+                                >
+                                  <Text style={{ fontSize: 12, color: '#065F46' }}>
+                                    Tổng quỹ toàn tòa nhà:
+                                  </Text>
+                                  <Text
+                                    strong
+                                    className="tabular-nums"
+                                    style={{ fontSize: 15, color: '#059669' }}
+                                  >
+                                    {formatCurrency(Number(camp.totalAmount))}
+                                  </Text>
+                                </div>
+                                <Text
+                                  style={{
+                                    fontSize: 11,
+                                    color: '#047857',
+                                    display: 'block',
+                                    marginTop: 2,
+                                  }}
+                                  className="tabular-nums"
+                                >
+                                  {camp.participatingHouseholdsCount}/
+                                  {camp.totalActiveHouseholds} hộ gia đình tham
+                                  gia · {camp.totalRecords} lượt ủng hộ
+                                </Text>
+                              </div>
+
+                              <div
+                                style={{
+                                  marginTop: 8,
+                                  display: 'flex',
+                                  justifyContent: 'space-between',
+                                  alignItems: 'center',
+                                  flexWrap: 'wrap',
+                                  gap: 6,
+                                }}
+                              >
+                                {Number(camp.myHouseholdTotal) > 0 ? (
+                                  <Tag
+                                    variant="filled"
+                                    icon={<CheckCircleOutlined />}
+                                    className="tabular-nums"
+                                    style={{
+                                      backgroundColor: '#EFF6FF',
+                                      color: '#1E3A8A',
+                                      marginInlineEnd: 0,
+                                    }}
+                                  >
+                                    Hộ đã ủng hộ:{' '}
+                                    {formatCurrency(
+                                      Number(camp.myHouseholdTotal),
+                                    )}{' '}
+                                    ({camp.myHouseholdRecordsCount} lượt)
+                                  </Tag>
+                                ) : (
+                                  <Text
+                                    type="secondary"
+                                    style={{ fontSize: 11 }}
+                                  >
+                                    {camp.suggestedAmount !== null &&
+                                    Number(camp.suggestedAmount) > 0
+                                      ? `Mức gợi ý tham khảo: ${formatCurrency(Number(camp.suggestedAmount))} (không bắt buộc)`
+                                      : 'Ủng hộ tùy tâm trực tiếp tại văn phòng BQT'}
+                                  </Text>
+                                )}
+                              </div>
+                            </div>
+                          ))
+                        )}
+
+                        {closedCampaigns.length > 0 && (
+                          <div style={{ paddingTop: 4 }}>
+                            <Text
+                              type="secondary"
+                              style={{
+                                fontSize: 12,
+                                fontWeight: 600,
+                                display: 'block',
+                                marginBottom: 8,
+                              }}
+                            >
+                              Các đợt quỹ đã tổng kết ({closedCampaigns.length})
+                            </Text>
+                            <Space
+                              orientation="vertical"
+                              size={8}
+                              style={{ width: '100%' }}
+                            >
+                              {closedCampaigns.map((camp) => (
+                                <div
+                                  key={camp.id}
+                                  style={{
+                                    padding: '10px 12px',
+                                    borderRadius: 10,
+                                    border: '1px solid #E2E8F0',
+                                    backgroundColor: '#FFFFFF',
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    alignItems: 'center',
+                                    gap: 8,
+                                  }}
+                                >
+                                  <div style={{ minWidth: 0 }}>
+                                    <Text strong style={{ fontSize: 13 }}>
+                                      {camp.title}
+                                    </Text>
+                                    <Text
+                                      type="secondary"
+                                      className="tabular-nums"
+                                      style={{ fontSize: 11, display: 'block' }}
+                                    >
+                                      {camp.participatingHouseholdsCount} hộ
+                                      tham gia · {camp.totalRecords} lượt
+                                    </Text>
+                                  </div>
+                                  <Text
+                                    strong
+                                    className="tabular-nums"
+                                    style={{
+                                      fontSize: 13,
+                                      color: '#1E3A8A',
+                                      flexShrink: 0,
+                                    }}
+                                  >
+                                    {formatCurrency(Number(camp.totalAmount))}
+                                  </Text>
+                                </div>
+                              ))}
+                            </Space>
+                          </div>
+                        )}
+                      </Space>
+                    );
+                  })()}
+                </Card>
+
+                {/* Lịch sử đóng góp tự nguyện của hộ gia đình mình */}
+                {contributionsData?.linked && (
+                  <Card
+                    style={{ borderRadius: 16 }}
+                    styles={{ body: { padding: 16 } }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: 8,
+                        marginBottom: 12,
+                      }}
+                    >
+                      <Text strong style={{ fontSize: 15, color: '#0F172A' }}>
+                        Lịch sử ủng hộ của hộ gia đình
+                      </Text>
+                      <Text
+                        strong
+                        className="tabular-nums"
+                        style={{ fontSize: 13, color: '#059669' }}
+                      >
+                        Tổng:{' '}
+                        {formatCurrency(
+                          contributionsData.myContributions.reduce(
+                            (sum, item) => sum + Number(item.amount),
+                            0,
+                          ),
+                        )}
+                      </Text>
+                    </div>
+
+                    {contributionsData.myContributions.length === 0 ? (
+                      <Empty
+                        image={Empty.PRESENTED_IMAGE_SIMPLE}
+                        description="Hộ gia đình chưa có lượt ghi nhận đóng góp tự nguyện nào"
+                      />
+                    ) : (
+                      <Space
+                        orientation="vertical"
+                        size={10}
+                        style={{ width: '100%' }}
+                      >
+                        {contributionsData.myContributions.map((item) => (
+                          <div
+                            key={item.id}
+                            style={{
+                              padding: '12px 12px',
+                              borderRadius: 12,
+                              border: '1px solid #E2E8F0',
+                              backgroundColor: '#FFFFFF',
+                            }}
+                          >
+                            <div
+                              style={{
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                alignItems: 'flex-start',
+                                gap: 8,
+                              }}
+                            >
+                              <div style={{ minWidth: 0 }}>
+                                <Text strong style={{ fontSize: 13 }}>
+                                  {item.campaign.title}
+                                </Text>
+                                <div
+                                  style={{
+                                    fontSize: 12,
+                                    color: '#475569',
+                                    marginTop: 2,
+                                  }}
+                                >
+                                  Người ủng hộ:{' '}
+                                  <strong>{item.contributorName}</strong>
+                                  {item.relationship
+                                    ? ` (${item.relationship})`
+                                    : ''}
+                                </div>
+                                <div
+                                  style={{
+                                    fontSize: 11,
+                                    color: '#64748B',
+                                    marginTop: 2,
+                                  }}
+                                  className="tabular-nums"
+                                >
+                                  <WalletOutlined />{' '}
+                                  {PAYMENT_METHOD_LABELS[item.paymentMethod]} ·{' '}
+                                  {formatDateTime(item.contributedAt)}
+                                </div>
+                                {item.note && (
+                                  <div
+                                    style={{
+                                      fontSize: 11,
+                                      color: '#64748B',
+                                      marginTop: 4,
+                                      fontStyle: 'italic',
+                                    }}
+                                  >
+                                    Ghi chú: {item.note}
+                                  </div>
+                                )}
+                              </div>
+
+                              <div
+                                style={{ textAlign: 'right', flexShrink: 0 }}
+                              >
+                                <Text
+                                  strong
+                                  className="tabular-nums"
+                                  style={{
+                                    display: 'block',
+                                    fontSize: 14,
+                                    color: '#059669',
+                                  }}
+                                >
+                                  {formatCurrency(Number(item.amount))}
+                                </Text>
+                                <Tag
+                                  variant="filled"
+                                  style={{
+                                    marginInlineEnd: 0,
+                                    marginTop: 4,
+                                    fontSize: 11,
+                                    backgroundColor: '#ECFDF5',
+                                    color: '#047857',
+                                  }}
+                                >
+                                  Đã ghi nhận
+                                </Tag>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </Space>
+                    )}
+                  </Card>
+                )}
+              </Space>
             )}
           </Space>
         )}

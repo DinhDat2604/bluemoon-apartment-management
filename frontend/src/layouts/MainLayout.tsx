@@ -6,6 +6,7 @@ import {
   DollarOutlined,
   DownOutlined,
   FileTextOutlined,
+  HeartOutlined,
   HistoryOutlined,
   HomeOutlined,
   LockOutlined,
@@ -80,6 +81,11 @@ const BASE_SIDEBAR_ITEMS: NonNullable<MenuProps['items']> = [
     label: 'Hóa đơn & Thu tiền',
   },
   {
+    key: '/contributions',
+    icon: <HeartOutlined />,
+    label: 'Đóng góp & Quỹ tự nguyện',
+  },
+  {
     key: '/reports',
     icon: <BarChartOutlined />,
     label: 'Báo cáo Doanh thu',
@@ -93,6 +99,7 @@ const PAGE_TITLES: Record<string, string> = {
   '/residents': 'Hồ sơ Cư dân',
   '/fee-configs': 'Cấu hình Đơn giá',
   '/invoices': 'Hóa đơn & Thu tiền',
+  '/contributions': 'Đóng góp & Quỹ tự nguyện',
   '/reports': 'Báo cáo Doanh thu & Nợ đọng',
   '/users': 'Quản lý Tài khoản',
   '/audit-logs': 'Nhật ký thao tác',

@@ -6,6 +6,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { MainLayout } from './layouts/MainLayout';
 import { ApartmentsPage } from './pages/ApartmentsPage';
 import { AuditLogsPage } from './pages/AuditLogsPage';
+import { ContributionsPage } from './pages/ContributionsPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { FeeConfigsPage } from './pages/FeeConfigsPage';
 import { HouseholdsPage } from './pages/HouseholdsPage';
@@ -120,6 +121,7 @@ export function App() {
               <Route path="/residents" element={<ResidentsPage />} />
               <Route path="/fee-configs" element={<FeeConfigsPage />} />
               <Route path="/invoices" element={<InvoicesPage />} />
+              <Route path="/contributions" element={<ContributionsPage />} />
               <Route path="/reports" element={<ReportsPage />} />
               <Route
                 path="/users"

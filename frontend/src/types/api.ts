@@ -835,3 +835,208 @@ export interface ReportBreakdownResponse {
   byApartment: ReportApartmentBreakdownItem[];
   byHousehold: ReportHouseholdBreakdownItem[];
 }
+
+// ==========================================
+// VOLUNTARY CONTRIBUTIONS (Quỹ tự nguyện)
+// ==========================================
+export type CampaignStatus = 'DANG_MO' | 'DA_DONG';
+
+export interface ContributionCampaignSummary {
+  id: number;
+  code: string;
+  title: string;
+  organizer: string;
+  description: string | null;
+  suggestedAmount: number | string | null;
+  startDate: string;
+  endDate: string | null;
+  status: CampaignStatus;
+  createdAt: string;
+  updatedAt: string;
+  totalAmount: number;
+  totalRecords: number;
+  participatingHouseholdsCount: number;
+}
+
+export interface ContributionCampaignListResponse
+  extends PaginatedData<ContributionCampaignSummary> {
+  summary: {
+    totalCampaigns: number;
+    openCount: number;
+    closedCount: number;
+    grandTotalAmount: number;
+    grandTotalRecords: number;
+    totalActiveHouseholds: number;
+  };
+}
+
+export interface ContributionRecordItem {
+  id: number;
+  campaignId: number;
+  householdId: number | null;
+  residentId: number | null;
+  apartmentCode: string | null;
+  householdCode: string | null;
+  contributorName: string;
+  relationship: string | null;
+  amount: number | string;
+  paymentMethod: PaymentMethod;
+  contributedAt: string;
+  note: string | null;
+  createdAt: string;
+  household?: {
+    id: number;
+    householdCode: string;
+    headName: string;
+    phone: string;
+    apartment: {
+      id: number;
+      apartmentCode: string;
+      floor: number;
+    };
+  } | null;
+  resident?: {
+    id: number;
+    fullName: string;
+    cccd: string;
+    phone: string | null;
+    relationship: string;
+  } | null;
+}
+
+export interface ContributionCampaignStatistics {
+  totalAmount: number;
+  totalRecords: number;
+  participatingHouseholdsCount: number;
+  totalActiveHouseholds: number;
+  participationRate: number;
+  cashAmount: number;
+  cashCount: number;
+  transferAmount: number;
+  transferCount: number;
+  filteredCount: number;
+  filteredTotalAmount: number;
+}
+
+export interface ContributionCampaignDetailResponse
+  extends ContributionCampaignSummary {
+  statistics: ContributionCampaignStatistics;
+  records: ContributionRecordItem[];
+}
+
+export interface QueryContributionCampaignsParams {
+  page?: number;
+  limit?: number;
+  keyword?: string;
+  status?: CampaignStatus;
+}
+
+export interface QueryContributionDetailParams {
+  keyword?: string;
+  paymentMethod?: PaymentMethod;
+}
+
+export interface CreateContributionCampaignPayload {
+  code?: string;
+  title: string;
+  organizer?: string;
+  description?: string | null;
+  suggestedAmount?: number | null;
+  startDate: string;
+  endDate?: string | null;
+  status?: CampaignStatus;
+}
+
+export type UpdateContributionCampaignPayload =
+  Partial<CreateContributionCampaignPayload>;
+
+export interface CreateContributionRecordPayload {
+  householdId?: number | null;
+  residentId?: number | null;
+  apartmentCode?: string;
+  householdCode?: string;
+  contributorName?: string;
+  relationship?: string;
+  amount: number;
+  paymentMethod?: PaymentMethod;
+  contributedAt?: string;
+  note?: string | null;
+}
+
+export type UpdateContributionRecordPayload =
+  Partial<CreateContributionRecordPayload>;
+
+export interface CreateContributionBatchPayload {
+  items: CreateContributionRecordPayload[];
+}
+
+export interface CreateContributionBatchResponse {
+  campaignId: number;
+  createdCount: number;
+  totalAmount: number;
+  items: ContributionRecordItem[];
+}
+
+export interface ResidentPortalContributionCampaign {
+  id: number;
+  code: string;
+  title: string;
+  organizer: string;
+  description: string | null;
+  suggestedAmount: number | string | null;
+  startDate: string;
+  endDate: string | null;
+  status: CampaignStatus;
+  totalAmount: number;
+  totalRecords: number;
+  participatingHouseholdsCount: number;
+  totalActiveHouseholds: number;
+  myHouseholdTotal: number;
+  myHouseholdRecordsCount: number;
+}
+
+export interface ResidentPortalContributionRecord {
+  id: number;
+  campaignId: number;
+  householdId: number | null;
+  residentId: number | null;
+  apartmentCode: string | null;
+  householdCode: string | null;
+  contributorName: string;
+  relationship: string | null;
+  amount: number | string;
+  paymentMethod: PaymentMethod;
+  contributedAt: string;
+  note: string | null;
+  campaign: {
+    id: number;
+    code: string;
+    title: string;
+    organizer: string;
+    status: CampaignStatus;
+    startDate: string;
+    endDate: string | null;
+  };
+  resident: {
+    id: number;
+    fullName: string;
+    relationship: string;
+  } | null;
+}
+
+export interface ResidentPortalContributionsResponse {
+  linked: boolean;
+  message: string | null;
+  household: {
+    id: number;
+    householdCode: string;
+    headName: string;
+    apartment: {
+      id: number;
+      apartmentCode: string;
+      floor: number;
+    };
+  } | null;
+  campaigns: ResidentPortalContributionCampaign[];
+  myContributions: ResidentPortalContributionRecord[];
+}

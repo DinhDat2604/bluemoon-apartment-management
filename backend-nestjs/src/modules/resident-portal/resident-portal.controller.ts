@@ -38,4 +38,13 @@ export class ResidentPortalController {
   ) {
     return this.residentPortalService.getMyInvoices(userId, query);
   }
+
+  @Get('contributions')
+  @ApiOperation({
+    summary:
+      'Xem danh sách các đợt quỹ tự nguyện công khai và lịch sử ủng hộ của hộ gia đình đang đăng nhập',
+  })
+  getContributions(@CurrentUser('id') userId: number) {
+    return this.residentPortalService.getContributions(userId);
+  }
 }

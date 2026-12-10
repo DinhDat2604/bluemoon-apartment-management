@@ -6,6 +6,7 @@ import { AppService } from './app.service';
 import { ApartmentsModule } from './modules/apartments/apartments.module';
 import { AuditLogsModule } from './modules/audit-logs/audit-logs.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { ContributionsModule } from './modules/contributions/contributions.module';
 import { JwtAuthGuard } from './modules/auth/guards/jwt-auth.guard';
 import { RolesGuard } from './modules/auth/guards/roles.guard';
 import { FeeConfigsModule } from './modules/fee-configs/fee-configs.module';
@@ -30,6 +31,7 @@ import { PrismaModule } from './prisma/prisma.module';
     ResidentsModule,
     FeeConfigsModule,
     InvoicesModule,
+    ContributionsModule,
     ResidentPortalModule,
     StatisticsModule,
     ReportsModule,

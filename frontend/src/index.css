@@ -90,11 +90,17 @@ body {
   }
 
   #receipt-print-area,
-  #receipt-print-area * {
+  #receipt-print-area *,
+  #contribution-report-print-area,
+  #contribution-report-print-area *,
+  #contribution-cert-print-area,
+  #contribution-cert-print-area * {
     visibility: visible !important;
   }
 
-  #receipt-print-area {
+  #receipt-print-area,
+  #contribution-report-print-area,
+  #contribution-cert-print-area {
     position: fixed !important;
     left: 0 !important;
     top: 0 !important;

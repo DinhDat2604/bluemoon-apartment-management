@@ -204,4 +204,154 @@ export class ResidentPortalService {
       items,
     };
   }
+
+  async getContributions(userId: number) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        residentId: true,
+        resident: {
+          select: {
+            id: true,
+            householdId: true,
+            household: {
+              select: {
+                id: true,
+                householdCode: true,
+                headName: true,
+                apartment: {
+                  select: {
+                    id: true,
+                    apartmentCode: true,
+                    floor: true,
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!user) {
+      throw new NotFoundException('Không tìm thấy thông tin người dùng');
+    }
+
+    const [rawCampaigns, totalActiveHouseholds] = await this.prisma.$transaction([
+      this.prisma.contributionCampaign.findMany({
+        orderBy: [{ status: 'asc' }, { startDate: 'desc' }, { id: 'desc' }],
+        include: {
+          records: {
+            select: {
+              amount: true,
+              householdId: true,
+            },
+          },
+        },
+      }),
+      this.prisma.household.count({ where: { isActive: true } }),
+    ]);
+
+    const householdId = user.resident?.householdId ?? null;
+
+    const campaigns = rawCampaigns.map((camp) => {
+      const totalAmount = camp.records.reduce(
+        (sum, r) => sum + Number(r.amount),
+        0,
+      );
+      const participatingHouseholdsCount = new Set(
+        camp.records
+          .filter((r) => r.householdId !== null)
+          .map((r) => r.householdId as number),
+      ).size;
+      const myRecords =
+        householdId !== null
+          ? camp.records.filter((r) => r.householdId === householdId)
+          : [];
+      const myHouseholdTotal = myRecords.reduce(
+        (sum, r) => sum + Number(r.amount),
+        0,
+      );
+
+      return {
+        id: camp.id,
+        code: camp.code,
+        title: camp.title,
+        organizer: camp.organizer,
+        description: camp.description,
+        suggestedAmount:
+          camp.suggestedAmount !== null ? Number(camp.suggestedAmount) : null,
+        startDate: camp.startDate,
+        endDate: camp.endDate,
+        status: camp.status,
+        totalAmount,
+        totalRecords: camp.records.length,
+        participatingHouseholdsCount,
+        totalActiveHouseholds,
+        myHouseholdTotal,
+        myHouseholdRecordsCount: myRecords.length,
+      };
+    });
+
+    if (!user.residentId || !user.resident || householdId === null) {
+      return {
+        linked: false,
+        message: 'Tài khoản chưa được Ban quản trị liên kết với căn hộ nào',
+        household: null,
+        campaigns,
+        myContributions: [],
+      };
+    }
+
+    const myContributionsRaw = await this.prisma.contributionRecord.findMany({
+      where: { householdId },
+      orderBy: [{ contributedAt: 'desc' }, { id: 'desc' }],
+      include: {
+        campaign: {
+          select: {
+            id: true,
+            code: true,
+            title: true,
+            organizer: true,
+            status: true,
+            startDate: true,
+            endDate: true,
+          },
+        },
+        resident: {
+          select: {
+            id: true,
+            fullName: true,
+            relationship: true,
+          },
+        },
+      },
+    });
+
+    const myContributions = myContributionsRaw.map((rec) => ({
+      id: rec.id,
+      campaignId: rec.campaignId,
+      householdId: rec.householdId,
+      residentId: rec.residentId,
+      apartmentCode: rec.apartmentCode,
+      householdCode: rec.householdCode,
+      contributorName: rec.contributorName,
+      relationship: rec.relationship,
+      amount: Number(rec.amount),
+      paymentMethod: rec.paymentMethod,
+      contributedAt: rec.contributedAt,
+      note: rec.note,
+      campaign: rec.campaign,
+      resident: rec.resident,
+    }));
+
+    return {
+      linked: true,
+      message: null,
+      household: user.resident.household,
+      campaigns,
+      myContributions,
+    };
+  }
 }
